@@ -48,18 +48,34 @@ begin
       and next_service=current_date + 2 and next_inspection=current_date + 3) then
     raise exception 'Grocery or car changes did not persist';
   end if;
+  insert into public.family_feedback (kind,message,author_id) values
+    ('improvement','Adicionar uma prateleira',a), ('problem','A porta range',b);
+  if (select count(*) from public.family_feedback where author_id in (a,b)) <> 2 then
+    raise exception 'Family feedback did not persist';
+  end if;
+  begin
+    insert into public.family_feedback (kind,message,author_id) values ('problem',E' \t\n',a);
+    raise exception 'Blank feedback was accepted';
+  exception when check_violation then null;
+  end;
 end;
 $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000012', true);
 do $$
 begin
   if exists (select 1 from public.grocery_items) or exists (select 1 from public.cars)
-    or exists (select 1 from public.completion_history()) then
+    or exists (select 1 from public.completion_history()) or exists (select 1 from public.family_feedback) then
     raise exception 'An unrelated account could see private records';
   end if;
   begin
     insert into public.cars (name,plate,owner,fuel_level) values ('Carro','TESTE','Pessoa A',1);
     raise exception 'An unrelated account could write records';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.family_feedback (kind,message,author_id)
+    values ('improvement','Registo não autorizado','00000000-0000-4000-8000-000000000001');
+    raise exception 'An unrelated account unexpectedly submitted feedback';
   exception when insufficient_privilege then null;
   end;
 end;

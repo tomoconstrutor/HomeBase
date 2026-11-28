@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { AddCategoryDialog } from "@/components/AddCategoryDialog";
 import { CompletionHistoryDialog } from "@/components/CompletionHistoryDialog";
+import { FamilyFeedback } from "@/components/FamilyFeedback";
 import type { LucideIcon } from "lucide-react";
 import { 
   Home, 
@@ -251,6 +252,7 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
           </div>
         </CardContent>
       </Card>
+      <FamilyFeedback />
     </div>
   );
 }
