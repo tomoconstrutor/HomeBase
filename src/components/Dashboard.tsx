@@ -1,10 +1,11 @@
 import { useOriginalData } from "@/hooks/use-original-data";
-import { supabase } from "@/lib/household";
-import { todayInLisbon } from "@/lib/household";
+import { useState } from "react";
+import { supabase, todayInLisbon } from "@/lib/household";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { AddCategoryDialog } from "@/components/AddCategoryDialog";
+import { CompletionHistoryDialog } from "@/components/CompletionHistoryDialog";
 import type { LucideIcon } from "lucide-react";
 import { 
   Home, 
@@ -49,9 +50,7 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
   const addCategory = (area: { name: string; description: string; icon: string }) =>
     write(() => supabase.from("categories").insert({ ...area, name: area.name.trim() }));
 
-  const showHistory = () => {
-    alert("Histórico de tarefas concluídas - Em desenvolvimento");
-  };
+  const [showHistory, setShowHistory] = useState(false);
 
   const totalTasks = data.chores.length;
   const completedTasks = data.chores.filter(task => task.completed_at).length;
@@ -65,6 +64,7 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
 
   return (
     <div className="min-h-screen bg-background p-4 space-y-6">
+      {showHistory && <CompletionHistoryDialog open={showHistory} close={() => setShowHistory(false)} />}
       {/* Header */}
       <div className="text-center space-y-2">
         <h1 className="text-3xl font-bold bg-gradient-primary bg-clip-text text-transparent">
@@ -184,7 +184,7 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
                 variant="outline" 
                 className="w-full" 
                 size="sm"
-                onClick={showHistory}
+                onClick={() => setShowHistory(true)}
               >
                 Ver Histórico
               </Button>

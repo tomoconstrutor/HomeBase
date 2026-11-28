@@ -1,10 +1,13 @@
 import { useOriginalData } from "@/hooks/use-original-data";
-import { supabase } from "@/lib/household";
+import { formatDueDate, supabase, todayInLisbon } from "@/lib/household";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Car, Fuel, Wrench, FileText, Calendar, Edit2, Trash2, AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { AddCarDialog } from "./AddCarDialog";
 import { EditCarDialog } from "./EditCarDialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -34,6 +37,11 @@ export function CarsView({ onBack }: CarsViewProps) {
   }));
   const [editingCar, setEditingCar] = useState<CarItem | null>(null);
   const [deletingCarId, setDeletingCarId] = useState<string | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
+  const [schedule, setSchedule] = useState<Pick<CarItem, "id" | "nextService" | "nextInspection"> | null>(null);
+  const [savingSchedule, setSavingSchedule] = useState(false);
+  const details = cars.find(car => car.id === detailsId);
+  const scheduleCar = cars.find(car => car.id === schedule?.id);
 
   function carFields({ id: _id, fuelLevel, nextService, nextInspection, ...car }: CarItem) {
     return { ...car, name: car.name.trim(), plate: car.plate.trim(), owner: car.owner.trim(),
@@ -47,16 +55,27 @@ export function CarsView({ onBack }: CarsViewProps) {
     }
   }
 
-  const getDaysUntil = (dateString: string) => {
-    const date = new Date(dateString);
-    const today = new Date();
-    const diffTime = date.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays;
-  };
+  async function saveSchedule(event: React.FormEvent) {
+    event.preventDefault();
+    if (!schedule || !scheduleCar || savingSchedule) return;
+    setSavingSchedule(true);
+    try {
+      const saved = await write(() => supabase.from("cars").update({
+        next_service: schedule.nextService || null,
+        next_inspection: schedule.nextInspection || null,
+      }).eq("id", schedule.id).select("id").single());
+      if (saved) setSchedule(null);
+    } finally {
+      setSavingSchedule(false);
+    }
+  }
+
+  const today = todayInLisbon();
+  const dateLabel = (date: string) => date ? formatDueDate(date) : "Por agendar";
 
   const getDateStatus = (dateString: string) => {
-    const days = getDaysUntil(dateString);
+    if (!dateString) return "ok";
+    const days = (Date.parse(dateString) - Date.parse(today)) / 86_400_000;
     if (days < 0) return "overdue";
     if (days <= 7) return "urgent";
     if (days <= 30) return "warning";
@@ -201,7 +220,7 @@ export function CarsView({ onBack }: CarsViewProps) {
                 </span>
                 <div className="flex items-center">
                   <span className={`font-medium ${getStatusColor(getDateStatus(car.nextService))}`}>
-                    {new Date(car.nextService).toLocaleDateString("pt-PT")}
+                    {dateLabel(car.nextService)}
                   </span>
                   {getStatusBadge(getDateStatus(car.nextService))}
                 </div>
@@ -215,7 +234,7 @@ export function CarsView({ onBack }: CarsViewProps) {
                 </span>
                 <div className="flex items-center">
                   <span className={`font-medium ${getStatusColor(getDateStatus(car.nextInspection))}`}>
-                    {new Date(car.nextInspection).toLocaleDateString("pt-PT")}
+                    {dateLabel(car.nextInspection)}
                   </span>
                   {getStatusBadge(getDateStatus(car.nextInspection))}
                 </div>
@@ -223,11 +242,13 @@ export function CarsView({ onBack }: CarsViewProps) {
 
               {/* Actions */}
               <div className="flex gap-2 pt-2">
-                <Button variant="outline" size="sm" className="flex-1">
+                <Button variant="outline" size="sm" className="flex-1" onClick={() => setSchedule({
+                  id: car.id, nextService: car.nextService, nextInspection: car.nextInspection,
+                })}>
                   <Calendar className="h-4 w-4 mr-2" />
                   Agendar
                 </Button>
-                <Button variant="outline" size="sm" className="flex-1">
+                <Button variant="outline" size="sm" className="flex-1" onClick={() => setDetailsId(car.id)}>
                   Ver Detalhes
                 </Button>
               </div>
@@ -235,6 +256,48 @@ export function CarsView({ onBack }: CarsViewProps) {
           </Card>
         ))}
       </div>
+
+      {schedule && <Dialog open onOpenChange={open => { if (!open && !savingSchedule) setSchedule(null); }}>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Agendar manutenção</DialogTitle>
+            <DialogDescription>{scheduleCar ? scheduleCar.name : "Este carro já não está disponível."}</DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={saveSchedule}>
+            <div className="space-y-2">
+              <Label htmlFor="schedule-service">Próxima revisão</Label>
+              <Input id="schedule-service" type="date" value={schedule.nextService} disabled={savingSchedule}
+                onChange={event => setSchedule({ ...schedule, nextService: event.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="schedule-inspection">Próxima inspeção</Label>
+              <Input id="schedule-inspection" type="date" value={schedule.nextInspection} disabled={savingSchedule}
+                onChange={event => setSchedule({ ...schedule, nextInspection: event.target.value })} />
+            </div>
+            <Button disabled={savingSchedule || !scheduleCar}>Guardar datas</Button>
+          </form>
+        </DialogContent>
+      </Dialog>}
+
+      {details && <Dialog open onOpenChange={open => { if (!open) setDetailsId(null); }}>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{details.name}</DialogTitle>
+            <DialogDescription>Detalhes do carro</DialogDescription>
+          </DialogHeader>
+          <dl className="space-y-2">
+            {[
+              ["Matrícula", details.plate], ["Proprietário", details.owner], ["Ano", details.year],
+              ["Cor", details.color], ["Quilometragem", details.mileage],
+              ["Combustível", `${details.fuelLevel}%`], ["Próxima revisão", dateLabel(details.nextService)],
+              ["Próxima inspeção", dateLabel(details.nextInspection)],
+            ].map(([label, value]) => <div className="flex justify-between gap-4" key={label}>
+              <dt className="font-medium">{label}</dt><dd className="text-right">{value || "—"}</dd>
+            </div>)}
+          </dl>
+          <Button variant="outline" onClick={() => setDetailsId(null)}>Fechar</Button>
+        </DialogContent>
+      </Dialog>}
 
       {/* Edit Dialog */}
       <EditCarDialog

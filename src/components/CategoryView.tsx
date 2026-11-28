@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { AddTaskDialog } from "@/components/AddTaskDialog";
 import { 
   ArrowLeft,
@@ -47,6 +50,8 @@ interface CategoryViewProps {
 
 export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
   const [activeTab, setActiveTab] = useState("todas");
+  const [schedule, setSchedule] = useState<{ id: string; date: string } | null>(null);
+  const [savingSchedule, setSavingSchedule] = useState(false);
 
   const { data, actor, write } = useOriginalData();
   const categoryName = data.categories.find(category => category.id === categoryId)?.name ?? "Tarefas";
@@ -71,15 +76,6 @@ export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
     return write(() => supabase.from("chores").update({ member_id: member.id, assigned_ids: [member.id] }).eq("id", task.id).select("id").single());
   }
 
-  const scheduleTask = () => {
-    const unscheduledTasks = tasks.filter(task => !task.dueDate && !task.completed);
-    if (unscheduledTasks.length > 0) {
-      alert(`${unscheduledTasks.length} tarefas precisam de agendamento`);
-    } else {
-      alert("Todas as tarefas pendentes já estão agendadas");
-    }
-  };
-
   function toggleTaskComplete(taskId: string) {
     const task = data.chores.find(item => item.id === taskId);
     if (!task) return;
@@ -101,6 +97,24 @@ export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
   const completedTasks = tasks.filter(task => task.completed);
   const pendingTasks = tasks.filter(task => !task.completed);
   const attentionTasks = tasks.filter(task => task.needsAttention);
+
+  function scheduleTask() {
+    const task = pendingTasks.find(task => !task.dueDate) ?? pendingTasks[0];
+    if (task) setSchedule({ id: task.id, date: task.dueDate ?? "" });
+  }
+
+  async function saveSchedule(event: React.FormEvent) {
+    event.preventDefault();
+    if (!schedule?.date || savingSchedule) return;
+    setSavingSchedule(true);
+    try {
+      const saved = await write(() => supabase.from("chores").update({ due_on: schedule.date })
+        .eq("id", schedule.id).eq("category_id", categoryId).is("completed_at", null).select("id").single());
+      if (saved) setSchedule(null);
+    } finally {
+      setSavingSchedule(false);
+    }
+  }
 
   const getFilteredTasks = () => {
     switch (activeTab) {
@@ -223,11 +237,39 @@ export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
         <Button 
           variant="outline"
           onClick={scheduleTask}
+          disabled={!pendingTasks.length}
         >
           <Clock className="h-4 w-4 mr-2" />
           Agendar
         </Button>
       </div>
+
+      {schedule && <Dialog open onOpenChange={open => { if (!open && !savingSchedule) setSchedule(null); }}>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Agendar tarefa</DialogTitle>
+            <DialogDescription>Escolhe uma tarefa pendente e define a data limite.</DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={saveSchedule}>
+            <div className="space-y-2">
+              <Label htmlFor="schedule-task">Tarefa</Label>
+              <select id="schedule-task" required className="w-full rounded-md border bg-background p-2"
+                value={schedule.id} disabled={savingSchedule} onChange={event => {
+                  const task = pendingTasks.find(item => item.id === event.target.value);
+                  if (task) setSchedule({ id: task.id, date: task.dueDate ?? "" });
+                }}>
+                {pendingTasks.map(task => <option key={task.id} value={task.id}>{task.name}</option>)}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="schedule-task-date">Data limite</Label>
+              <Input id="schedule-task-date" type="date" required value={schedule.date} disabled={savingSchedule}
+                onChange={event => setSchedule({ ...schedule, date: event.target.value })} />
+            </div>
+            <Button disabled={savingSchedule || !pendingTasks.some(task => task.id === schedule.id)}>Guardar data</Button>
+          </form>
+        </DialogContent>
+      </Dialog>}
 
       {/* Tasks Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
