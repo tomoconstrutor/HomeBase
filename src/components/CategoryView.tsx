@@ -1,3 +1,6 @@
+import { useOriginalData } from "@/hooks/use-original-data";
+import { supabase } from "@/lib/household";
+import { toast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -28,48 +31,8 @@ interface Task {
   completed: boolean;
   needsAttention: boolean;
   comments: number;
+  recurrence: string;
 }
-
-const mockTasks: Task[] = [
-  {
-    id: "1",
-    name: "Cortar a relva",
-    description: "Cortar a relva da frente e traseira",
-    category: "Exterior",
-    dueDate: "2024-01-15",
-    assignedTo: ["Pessoa A"],
-    priority: "media",
-    points: 20,
-    completed: false,
-    needsAttention: false,
-    comments: 0
-  },
-  {
-    id: "2", 
-    name: "Podar as plantas",
-    description: "Podar as plantas do jardim",
-    category: "Exterior",
-    assignedTo: ["Pessoa B", "Pessoa C"],
-    priority: "baixa",
-    points: 15,
-    completed: true,
-    needsAttention: false,
-    comments: 2
-  },
-  {
-    id: "3",
-    name: "Limpar a piscina",
-    description: "Limpeza semanal da piscina",
-    category: "Exterior",
-    dueDate: "2024-01-12",
-    assignedTo: ["Pessoa F"],
-    priority: "alta",
-    points: 25,
-    completed: false,
-    needsAttention: true,
-    comments: 1
-  }
-];
 
 const priorityColors = {
   baixa: "bg-green-100 text-green-800",
@@ -78,39 +41,35 @@ const priorityColors = {
 };
 
 interface CategoryViewProps {
-  categoryName: string;
+  categoryId: string;
   onBack: () => void;
 }
 
-export function CategoryView({ categoryName, onBack }: CategoryViewProps) {
+export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
   const [activeTab, setActiveTab] = useState("todas");
-  const [tasks, setTasks] = useState(mockTasks);
 
-  const addTask = (newTask: Omit<Task, 'id' | 'completed' | 'needsAttention' | 'comments'>) => {
-    const task: Task = {
-      ...newTask,
-      id: Date.now().toString(),
-      completed: false,
-      needsAttention: false,
-      comments: 0
-    };
-    setTasks(prev => [...prev, task]);
-  };
-
-  const assignRandomTask = () => {
-    const pendingTasks = tasks.filter(task => !task.completed);
-    if (pendingTasks.length === 0) return;
-    
-    const randomTask = pendingTasks[Math.floor(Math.random() * pendingTasks.length)];
-    const familyMembers = ["Pessoa A", "Pessoa B", "Pessoa C", "Pessoa D", "Pessoa E", "Pessoa F"];
-    const randomMember = familyMembers[Math.floor(Math.random() * familyMembers.length)];
-    
-    setTasks(prev => prev.map(task => 
-      task.id === randomTask.id 
-        ? { ...task, assignedTo: [randomMember] }
-        : task
-    ));
-  };
+  const { data, actor, write } = useOriginalData();
+  const categoryName = data.categories.find(category => category.id === categoryId)?.name ?? "Tarefas";
+  const tasks: Task[] = data.chores.filter(task => task.category_id === categoryId).map(task => ({
+    id: task.id, name: task.title, description: task.description, category: categoryName,
+    assignedTo: (task.assigned_ids ?? [task.member_id]).map(id => data.members.find(member => member.id === id)?.name).filter(Boolean),
+    priority: task.priority, dueDate: task.due_on, points: task.points, completed: Boolean(task.completed_at),
+    needsAttention: task.needs_attention, comments: task.comments, recurrence: task.recurrence,
+  }));
+  function addTask(task: { name: string; description: string; assignedTo: string[]; priority: Task["priority"]; dueDate?: string; points: number }) {
+    return write(() => supabase.from("chores").insert({
+      title: task.name.trim(), description: task.description, category_id: categoryId,
+      member_id: task.assignedTo[0], assigned_ids: task.assignedTo, priority: task.priority,
+      due_on: task.dueDate || null, points: task.points,
+    }));
+  }
+  function assignRandomTask() {
+    const available = tasks.filter(task => !task.completed);
+    if (!available.length || !data.members.length) return;
+    const task = available[Math.floor(Math.random() * available.length)];
+    const member = data.members[Math.floor(Math.random() * data.members.length)];
+    return write(() => supabase.from("chores").update({ member_id: member.id, assigned_ids: [member.id] }).eq("id", task.id).select("id").single());
+  }
 
   const scheduleTask = () => {
     const unscheduledTasks = tasks.filter(task => !task.dueDate && !task.completed);
@@ -121,11 +80,23 @@ export function CategoryView({ categoryName, onBack }: CategoryViewProps) {
     }
   };
 
-  const toggleTaskComplete = (taskId: string) => {
-    setTasks(tasks.map(task => 
-      task.id === taskId ? { ...task, completed: !task.completed } : task
-    ));
-  };
+  function toggleTaskComplete(taskId: string) {
+    const task = data.chores.find(item => item.id === taskId);
+    if (!task) return;
+    if (task.completed_at) {
+      if (task.recurrence !== "none") return;
+      return write(async () => {
+        const result = await supabase.rpc("reopen_chore", { chore: task.id, last_completion: task.completed_at });
+        return { error: result.error ?? (result.data === false ? { code: "stale" } : null) };
+      });
+    }
+    if (!actor) {
+      toast({ title: "Escolhe o teu nome antes de concluir a tarefa", variant: "destructive" });
+      return;
+    }
+    return write(() => supabase.from("chores").update({ completed_by: actor })
+      .eq("id", task.id).is("completed_at", null).select("id").single());
+  }
   
   const completedTasks = tasks.filter(task => task.completed);
   const pendingTasks = tasks.filter(task => !task.completed);
@@ -183,7 +154,7 @@ export function CategoryView({ categoryName, onBack }: CategoryViewProps) {
             {task.dueDate && (
               <div className="flex items-center gap-1">
                 <Calendar className="h-4 w-4" />
-                {new Date(task.dueDate).toLocaleDateString('pt-PT')}
+                {new Date(task.dueDate).toLocaleDateString('pt-PT', { timeZone: 'UTC' })}
               </div>
             )}
             {task.comments > 0 && (
@@ -196,7 +167,7 @@ export function CategoryView({ categoryName, onBack }: CategoryViewProps) {
           <Button 
             variant={task.completed ? "outline" : "default"} 
             size="sm"
-            onClick={() => toggleTaskComplete(task.id)}
+            disabled={task.completed && task.recurrence !== "none"} onClick={() => toggleTaskComplete(task.id)}
           >
             {task.completed ? "Concluída" : "Marcar como Feita"}
           </Button>
@@ -232,7 +203,7 @@ export function CategoryView({ categoryName, onBack }: CategoryViewProps) {
               </span>
             </div>
             <Progress 
-              value={(completedTasks.length / tasks.length) * 100} 
+              value={tasks.length ? (completedTasks.length / tasks.length) * 100 : 0}
               className="h-3" 
             />
           </div>

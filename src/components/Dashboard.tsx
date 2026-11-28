@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useOriginalData } from "@/hooks/use-original-data";
+import { supabase } from "@/lib/household";
+import { todayInLisbon } from "@/lib/household";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -13,7 +15,7 @@ import {
   ShoppingCart, 
   CheckCircle2, 
   Trophy,
-  Plus
+  Plus, Package
 } from "lucide-react";
 
 interface Category {
@@ -32,80 +34,34 @@ interface DashboardProps {
 }
 
 export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: DashboardProps) {
-  const [categories, setCategories] = useState([
-    {
-      id: "1",
-      name: "Exterior",
-      icon: Trees,
-      description: "Jardim, garagem e áreas externas",
-      taskCount: 8,
-      completedCount: 3
-    },
-    {
-      id: "2", 
-      name: "Interior",
-      icon: Home,
-      description: "Salas, quartos e áreas internas",
-      taskCount: 12,
-      completedCount: 8
-    },
-    {
-      id: "3",
-      name: "Cozinha",
-      icon: ChefHat,
-      description: "Cozinha e área de refeições",
-      taskCount: 6,
-      completedCount: 4
-    },
-    {
-      id: "4",
-      name: "Garagem",
-      icon: Car,
-      description: "Garagem e arrumos",
-      taskCount: 4,
-      completedCount: 1
-    },
-    {
-      id: "5",
-      name: "Limpeza",
-      icon: Sparkles,
-      description: "Tarefas gerais de limpeza",
-      taskCount: 10,
-      completedCount: 7
-    }
-  ]);
 
-  const addCategory = (newCategory: Omit<Category, 'id' | 'taskCount' | 'completedCount'>) => {
-    const category: Category = {
-      ...newCategory,
-      id: Date.now().toString(),
-      taskCount: 0,
-      completedCount: 0
-    };
-    setCategories(prev => [...prev, category]);
-  };
+  const { data, write } = useOriginalData();
+  const icons = { Home, Trees, ChefHat, Car, Sparkles, Package };
+  const categories: Category[] = data.categories.map(area => {
+    const tasks = data.chores.filter(task => task.category_id === area.id);
+    return { ...area, icon: icons[area.icon] ?? Package, taskCount: tasks.length,
+      completedCount: tasks.filter(task => task.completed_at).length };
+  }).sort((a, b) => {
+    const originalOrder = ["Exterior", "Interior", "Cozinha", "Garagem", "Limpeza"];
+    const rank = (name) => originalOrder.includes(name) ? originalOrder.indexOf(name) : originalOrder.length;
+    return rank(a.name) - rank(b.name);
+  });
+  const addCategory = (area: { name: string; description: string; icon: string }) =>
+    write(() => supabase.from("categories").insert({ ...area, name: area.name.trim() }));
 
   const showHistory = () => {
     alert("Histórico de tarefas concluídas - Em desenvolvimento");
   };
 
-  const totalTasks = categories.reduce((sum, cat) => sum + cat.taskCount, 0);
-  const completedTasks = categories.reduce((sum, cat) => sum + cat.completedCount, 0);
-  const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
-
-  const groceryItems = {
-    total: 12,
-    bought: 8
-  };
-
-  const familyMembers = [
-    { name: "Pessoa A", points: 95, avatar: "P" },
-    { name: "Pessoa B", points: 88, avatar: "M" },
-    { name: "Pessoa C", points: 72, avatar: "F" },
-    { name: "Pessoa D", points: 68, avatar: "I" },
-    { name: "Pessoa E", points: 63, avatar: "M" },
-    { name: "Pessoa F", points: 45, avatar: "T" }
-  ];
+  const totalTasks = data.chores.length;
+  const completedTasks = data.chores.filter(task => task.completed_at).length;
+  const completedToday = data.chores.filter(task => task.completed_at && todayInLisbon(new Date(task.completed_at)) === todayInLisbon()).length;
+  const completionPercentage = totalTasks ? (completedTasks / totalTasks) * 100 : 0;
+  const groceryItems = { total: data.groceries.length, bought: data.groceries.filter(item => item.bought).length };
+  const familyMembers = data.members.map(member => ({
+    name: member.name, avatar: member.name.slice(0, 1).toLocaleUpperCase("pt-PT"),
+    points: data.chores.filter(task => task.completed_by === member.id).reduce((sum, task) => sum + task.points, 0),
+  })).sort((a, b) => b.points - a.points);
 
   return (
     <div className="min-h-screen bg-background p-4 space-y-6">
@@ -157,7 +113,7 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
               <Card 
                 key={category.id} 
                 className="cursor-pointer hover:shadow-medium transition-all duration-200 hover:scale-105"
-                onClick={() => onCategoryClick(category.name)}
+                onClick={() => onCategoryClick(category.id)}
               >
                 <CardHeader className="pb-3">
                   <div className="flex items-center gap-3">
@@ -198,7 +154,7 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
                 <span className="font-medium">{groceryItems.bought}/{groceryItems.total}</span>
               </div>
               <Progress 
-                value={(groceryItems.bought / groceryItems.total) * 100} 
+                value={groceryItems.total ? (groceryItems.bought / groceryItems.total) * 100 : 0}
                 className="h-2"
               />
               <Button variant="outline" className="w-full" size="sm" onClick={onGroceryClick}>
@@ -219,7 +175,7 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
           <CardContent>
             <div className="space-y-3">
               <div className="text-2xl font-bold text-success">
-                {completedTasks}
+                {completedToday}
               </div>
               <p className="text-sm text-muted-foreground">
                 Tarefas concluídas hoje

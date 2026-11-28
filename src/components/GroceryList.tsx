@@ -1,3 +1,5 @@
+import { useOriginalData } from "@/hooks/use-original-data";
+import { supabase } from "@/lib/household";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,54 +28,6 @@ interface GroceryItem {
   addedBy: string;
 }
 
-const mockGroceryItems: GroceryItem[] = [
-  {
-    id: "1",
-    name: "Leite",
-    category: "comida",
-    quantity: "2 litros",
-    priority: "alta",
-    bought: false,
-    addedBy: "Pessoa B"
-  },
-  {
-    id: "2",
-    name: "Pão",
-    category: "comida", 
-    quantity: "1 unidade",
-    priority: "alta",
-    bought: true,
-    addedBy: "Pessoa A"
-  },
-  {
-    id: "3",
-    name: "Detergente",
-    category: "limpeza",
-    quantity: "1 litro",
-    priority: "baixa",
-    bought: false,
-    addedBy: "Pessoa C"
-  },
-  {
-    id: "4",
-    name: "Pasta de dentes",
-    category: "higiene",
-    quantity: "2 tubos",
-    priority: "baixa",
-    bought: false,
-    addedBy: "Pessoa F"
-  },
-  {
-    id: "5",
-    name: "Maçãs",
-    category: "comida",
-    quantity: "1 kg",
-    priority: "alta",
-    bought: true,
-    addedBy: "Pessoa E"
-  }
-];
-
 const categoryIcons = {
   comida: <Coffee className="h-4 w-4" />,
   higiene: <Heart className="h-4 w-4" />,
@@ -99,31 +53,20 @@ interface GroceryListProps {
 
 export function GroceryList({ onBack }: GroceryListProps) {
   const [activeTab, setActiveTab] = useState("todos");
-  const [items, setItems] = useState(mockGroceryItems);
+  const { data, write } = useOriginalData();
+  const items: GroceryItem[] = data.groceries.map(item => ({ ...item,
+    addedBy: data.members.find(member => member.id === item.added_by)?.name ?? "",
+  }));
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
 
-  const addItem = (newItem: Omit<GroceryItem, 'id' | 'bought'>) => {
-    const item: GroceryItem = {
-      ...newItem,
-      id: Date.now().toString(),
-      bought: false
-    };
-    setItems(prev => [...prev, item]);
-  };
-
-  const clearBoughtItems = () => {
-    setItems(items.filter(item => !item.bought));
-  };
-
-  const toggleMultipleSelect = () => {
-    if (selectedItems.length > 0) {
-      // Mark selected items as bought
-      setItems(items.map(item => 
-        selectedItems.includes(item.id) ? { ...item, bought: true } : item
-      ));
+  const addItem = ({ addedBy, ...item }: Omit<GroceryItem, "id" | "bought">) =>
+    write(() => supabase.from("grocery_items").insert({ ...item, name: item.name.trim(), added_by: addedBy }));
+  const clearBoughtItems = () => write(() => supabase.from("grocery_items").delete().eq("bought", true));
+  async function toggleMultipleSelect() {
+    if (selectedItems.length && await write(() => supabase.from("grocery_items").update({ bought: true }).in("id", selectedItems))) {
       setSelectedItems([]);
     }
-  };
+  }
 
   const totalItems = items.length;
   const boughtItems = items.filter(item => item.bought).length;
@@ -155,11 +98,11 @@ export function GroceryList({ onBack }: GroceryListProps) {
     return getSortedItems(filtered);
   };
 
-  const toggleItemBought = (itemId: string) => {
-    setItems(items.map(item => 
-      item.id === itemId ? { ...item, bought: !item.bought } : item
-    ));
-  };
+  function toggleItemBought(itemId: string) {
+    const item = items.find(grocery => grocery.id === itemId);
+    if (item) return write(() => supabase.from("grocery_items").update({ bought: !item.bought })
+      .eq("id", item.id).eq("bought", item.bought).select("id").single());
+  }
 
   const GroceryItemCard = ({ item }: { item: GroceryItem }) => {
     const isSelected = selectedItems.includes(item.id);

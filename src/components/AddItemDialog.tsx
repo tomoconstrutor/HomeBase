@@ -1,3 +1,4 @@
+import { useOriginalData } from "@/hooks/use-original-data";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -17,31 +18,31 @@ interface GroceryItem {
 }
 
 interface AddItemDialogProps {
-  onAddItem: (item: Omit<GroceryItem, 'id' | 'bought'>) => void;
+  onAddItem: (item: Omit<GroceryItem, 'id' | 'bought'>) => Promise<boolean>;
 }
 
-const familyMembers = ["Pessoa A", "Pessoa B", "Pessoa C", "Pessoa D", "Pessoa E", "Pessoa F"];
-
 export function AddItemDialog({ onAddItem }: AddItemDialogProps) {
+  const { data: { members }, actor } = useOriginalData();
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     category: "comida" as GroceryItem["category"],
     quantity: "",
     priority: "baixa" as GroceryItem["priority"],
-    addedBy: familyMembers[0]
+    addedBy: ""
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.name.trim() && formData.quantity.trim()) {
-      onAddItem(formData);
+      const addedBy = formData.addedBy || actor || members[0]?.id;
+      if (!addedBy || !await onAddItem({ ...formData, addedBy })) return;
       setFormData({
         name: "",
         category: "comida",
         quantity: "",
         priority: "baixa",
-        addedBy: familyMembers[0]
+        addedBy: ""
       });
       setOpen(false);
     }
@@ -112,13 +113,13 @@ export function AddItemDialog({ onAddItem }: AddItemDialogProps) {
 
           <div className="space-y-2">
             <Label htmlFor="addedBy">Adicionado por</Label>
-            <Select value={formData.addedBy} onValueChange={(value) => setFormData({ ...formData, addedBy: value })}>
+            <Select value={formData.addedBy || actor || members[0]?.id || ""} onValueChange={(value) => setFormData({ ...formData, addedBy: value })}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {familyMembers.map((member) => (
-                  <SelectItem key={member} value={member}>{member}</SelectItem>
+                {members.map((member) => (
+                  <SelectItem key={member.id} value={member.id}>{member.name}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -128,7 +129,7 @@ export function AddItemDialog({ onAddItem }: AddItemDialogProps) {
             <Button type="button" variant="outline" onClick={() => setOpen(false)} className="flex-1">
               Cancelar
             </Button>
-            <Button type="submit" className="flex-1">
+            <Button type="submit" disabled={!members.length} className="flex-1">
               Adicionar
             </Button>
           </div>
