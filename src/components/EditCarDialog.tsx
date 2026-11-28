@@ -22,7 +22,7 @@ interface EditCarDialogProps {
   car: CarItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onEditCar: (car: CarItem) => void;
+  onEditCar: (car: CarItem) => Promise<boolean>;
 }
 
 export function EditCarDialog({ car, open, onOpenChange, onEditCar }: EditCarDialogProps) {
@@ -36,7 +36,7 @@ export function EditCarDialog({ car, open, onOpenChange, onEditCar }: EditCarDia
 
   if (!formData) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!formData.name || !formData.plate || !formData.owner) {
@@ -48,7 +48,7 @@ export function EditCarDialog({ car, open, onOpenChange, onEditCar }: EditCarDia
       return;
     }
 
-    onEditCar(formData);
+    if (!await onEditCar(formData)) return;
 
     toast({
       title: "Sucesso",

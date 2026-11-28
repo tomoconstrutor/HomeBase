@@ -1,3 +1,5 @@
+import { useOriginalData } from "@/hooks/use-original-data";
+import { supabase } from "@/lib/household";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,52 +28,24 @@ interface CarsViewProps {
 }
 
 export function CarsView({ onBack }: CarsViewProps) {
-  const [cars, setCars] = useState<CarItem[]>([
-    {
-      id: "1",
-      name: "Toyota Corolla",
-      plate: "AA-00-BB",
-      owner: "Pai",
-      year: "2020",
-      color: "Preto",
-      mileage: "50000",
-      nextService: "2025-11-15",
-      nextInspection: "2025-11-20",
-      fuelLevel: 75
-    },
-    {
-      id: "2",
-      name: "Honda Civic",
-      plate: "CC-11-DD",
-      owner: "Mãe",
-      year: "2019",
-      color: "Branco",
-      mileage: "65000",
-      nextService: "2025-11-30",
-      nextInspection: "2026-01-10",
-      fuelLevel: 45
-    }
-  ]);
-
+  const { data, write } = useOriginalData();
+  const cars: CarItem[] = data.cars.map(({ fuel_level, next_service, next_inspection, ...car }) => ({
+    ...car, fuelLevel: fuel_level, nextService: next_service ?? "", nextInspection: next_inspection ?? "",
+  }));
   const [editingCar, setEditingCar] = useState<CarItem | null>(null);
   const [deletingCarId, setDeletingCarId] = useState<string | null>(null);
 
-  const addCar = (car: CarItem) => {
-    setCars([...cars, car]);
-  };
-
-  const editCar = (updatedCar: CarItem) => {
-    setCars(cars.map(car => car.id === updatedCar.id ? updatedCar : car));
-  };
-
-  const deleteCar = (id: string) => {
-    setCars(cars.filter(car => car.id !== id));
-    setDeletingCarId(null);
-    toast({
-      title: "Carro removido",
-      description: "O carro foi removido com sucesso",
-    });
-  };
+  function carFields({ id: _id, fuelLevel, nextService, nextInspection, ...car }: CarItem) {
+    return { ...car, name: car.name.trim(), plate: car.plate.trim(), owner: car.owner.trim(),
+      fuel_level: fuelLevel, next_service: nextService || null, next_inspection: nextInspection || null };
+  }
+  const addCar = (car: CarItem) => write(() => supabase.from("cars").insert(carFields(car)));
+  const editCar = (car: CarItem) => write(() => supabase.from("cars").update(carFields(car)).eq("id", car.id).select("id").single());
+  async function deleteCar(id: string) {
+    if (await write(() => supabase.from("cars").delete().eq("id", id).select("id").single())) {
+      toast({ title: "Carro removido", description: "O carro foi removido com sucesso" });
+    }
+  }
 
   const getDaysUntil = (dateString: string) => {
     const date = new Date(dateString);
@@ -154,6 +128,7 @@ export function CarsView({ onBack }: CarsViewProps) {
                     variant="ghost"
                     size="icon"
                     className="h-8 w-8"
+                    aria-label={`Editar ${car.name}`}
                     onClick={() => setEditingCar(car)}
                   >
                     <Edit2 className="h-4 w-4" />
@@ -162,6 +137,7 @@ export function CarsView({ onBack }: CarsViewProps) {
                     variant="ghost"
                     size="icon"
                     className="h-8 w-8 text-destructive"
+                    aria-label={`Remover ${car.name}`}
                     onClick={() => setDeletingCarId(car.id)}
                   >
                     <Trash2 className="h-4 w-4" />

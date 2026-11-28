@@ -1,3 +1,4 @@
+import { useOriginalData } from "@/hooks/use-original-data";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -24,12 +25,11 @@ interface Task {
 
 interface AddTaskDialogProps {
   category: string;
-  onAddTask: (task: Omit<Task, 'id' | 'completed' | 'needsAttention' | 'comments'>) => void;
+  onAddTask: (task: Omit<Task, 'id' | 'completed' | 'needsAttention' | 'comments'>) => Promise<boolean>;
 }
 
-const familyMembers = ["Pessoa A", "Pessoa B", "Pessoa C", "Pessoa D", "Pessoa E", "Pessoa F"];
-
 export function AddTaskDialog({ category, onAddTask }: AddTaskDialogProps) {
+  const { data: { members } } = useOriginalData();
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -40,13 +40,10 @@ export function AddTaskDialog({ category, onAddTask }: AddTaskDialogProps) {
     points: 10
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.name.trim() && formData.assignedTo.length > 0) {
-      onAddTask({
-        ...formData,
-        category
-      });
+      if (!await onAddTask({ ...formData, category })) return;
       setFormData({
         name: "",
         description: "",
@@ -106,15 +103,15 @@ export function AddTaskDialog({ category, onAddTask }: AddTaskDialogProps) {
           <div className="space-y-2">
             <Label>Atribuir a</Label>
             <div className="grid grid-cols-2 gap-2">
-              {familyMembers.map((member) => (
-                <div key={member} className="flex items-center space-x-2">
+              {members.map((member) => (
+                <div key={member.id} className="flex items-center space-x-2">
                   <Checkbox
-                    id={member}
-                    checked={formData.assignedTo.includes(member)}
-                    onCheckedChange={() => handleMemberToggle(member)}
+                    id={member.id}
+                    checked={formData.assignedTo.includes(member.id)}
+                    onCheckedChange={() => handleMemberToggle(member.id)}
                   />
-                  <Label htmlFor={member} className="text-sm font-normal">
-                    {member}
+                  <Label htmlFor={member.id} className="text-sm font-normal">
+                    {member.name}
                   </Label>
                 </div>
               ))}
@@ -163,7 +160,7 @@ export function AddTaskDialog({ category, onAddTask }: AddTaskDialogProps) {
             <Button type="button" variant="outline" onClick={() => setOpen(false)} className="flex-1">
               Cancelar
             </Button>
-            <Button type="submit" className="flex-1">
+            <Button type="submit" disabled={!formData.assignedTo.length} className="flex-1">
               Criar Tarefa
             </Button>
           </div>

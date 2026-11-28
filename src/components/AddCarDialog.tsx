@@ -19,7 +19,7 @@ interface CarFormData {
 }
 
 interface AddCarDialogProps {
-  onAddCar: (car: Omit<CarFormData, "fuelLevel"> & { fuelLevel: number; id: string }) => void;
+  onAddCar: (car: Omit<CarFormData, "fuelLevel"> & { fuelLevel: number; id: string }) => Promise<boolean>;
 }
 
 export function AddCarDialog({ onAddCar }: AddCarDialogProps) {
@@ -36,7 +36,7 @@ export function AddCarDialog({ onAddCar }: AddCarDialogProps) {
     fuelLevel: 100,
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!formData.name || !formData.plate || !formData.owner) {
@@ -48,10 +48,7 @@ export function AddCarDialog({ onAddCar }: AddCarDialogProps) {
       return;
     }
 
-    onAddCar({
-      ...formData,
-      id: Date.now().toString(),
-    });
+    if (!await onAddCar({ ...formData, id: crypto.randomUUID() })) return;
 
     toast({
       title: "Sucesso",

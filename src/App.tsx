@@ -6,7 +6,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/lib/household";
-import { Household } from "@/components/Household";
+import Index from "@/pages/Index";
+import { Toaster } from "@/components/ui/toaster";
 import "./household.css";
 
 function SignIn() {
@@ -81,7 +82,8 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <HashRouter>
         {signOutError && <p className="notice" role="alert">Não foi possível sair. Tenta novamente.</p>}
-        <Household key={session.user.id} userId={session.user.id} signOut={signOut} />
+        <Index key={session.user.id} userId={session.user.id} signOut={signOut} />
+        <Toaster />
       </HashRouter>
     </QueryClientProvider>
   );

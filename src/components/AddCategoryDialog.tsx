@@ -5,19 +5,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Home, Car, ChefHat, Sparkles, Package } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 
 interface Category {
   id: string;
   name: string;
-  icon: LucideIcon;
+  icon: string;
   description: string;
   taskCount: number;
   completedCount: number;
 }
 
 interface AddCategoryDialogProps {
-  onAddCategory: (category: Omit<Category, 'id' | 'taskCount' | 'completedCount'>) => void;
+  onAddCategory: (category: Omit<Category, 'id' | 'taskCount' | 'completedCount'>) => Promise<boolean>;
 }
 
 const iconOptions = [
@@ -36,14 +35,10 @@ export function AddCategoryDialog({ onAddCategory }: AddCategoryDialogProps) {
     description: ""
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.name.trim()) {
-      const selectedIcon = iconOptions.find(opt => opt.value === formData.icon)?.icon || Home;
-      onAddCategory({
-        ...formData,
-        icon: selectedIcon
-      });
+      if (!await onAddCategory(formData)) return;
       setFormData({
         name: "",
         icon: "Home",
