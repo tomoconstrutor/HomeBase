@@ -34,7 +34,7 @@ const mockGroceryItems: GroceryItem[] = [
     quantity: "2 litros",
     priority: "alta",
     bought: false,
-    addedBy: "Mãe"
+    addedBy: "Pessoa B"
   },
   {
     id: "2",
@@ -43,7 +43,7 @@ const mockGroceryItems: GroceryItem[] = [
     quantity: "1 unidade",
     priority: "alta",
     bought: true,
-    addedBy: "Pai"
+    addedBy: "Pessoa A"
   },
   {
     id: "3",
@@ -52,7 +52,7 @@ const mockGroceryItems: GroceryItem[] = [
     quantity: "1 litro",
     priority: "baixa",
     bought: false,
-    addedBy: "Filipa"
+    addedBy: "Pessoa C"
   },
   {
     id: "4",
@@ -61,7 +61,7 @@ const mockGroceryItems: GroceryItem[] = [
     quantity: "2 tubos",
     priority: "baixa",
     bought: false,
-    addedBy: "Tomás"
+    addedBy: "Pessoa F"
   },
   {
     id: "5",
@@ -70,7 +70,7 @@ const mockGroceryItems: GroceryItem[] = [
     quantity: "1 kg",
     priority: "alta",
     bought: true,
-    addedBy: "Marta"
+    addedBy: "Pessoa E"
   }
 ];
 

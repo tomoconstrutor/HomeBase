@@ -27,7 +27,7 @@ interface AddTaskDialogProps {
   onAddTask: (task: Omit<Task, 'id' | 'completed' | 'needsAttention' | 'comments'>) => void;
 }
 
-const familyMembers = ["Pai", "Mãe", "Filipa", "Inês", "Marta", "Tomás"];
+const familyMembers = ["Pessoa A", "Pessoa B", "Pessoa C", "Pessoa D", "Pessoa E", "Pessoa F"];
 
 export function AddTaskDialog({ category, onAddTask }: AddTaskDialogProps) {
   const [open, setOpen] = useState(false);
@@ -35,7 +35,7 @@ export function AddTaskDialog({ category, onAddTask }: AddTaskDialogProps) {
     name: "",
     description: "",
     assignedTo: [] as string[],
-    priority: "media" as const,
+    priority: "media" as Task["priority"],
     dueDate: "",
     points: 10
   });
@@ -124,7 +124,7 @@ export function AddTaskDialog({ category, onAddTask }: AddTaskDialogProps) {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="priority">Prioridade</Label>
-              <Select value={formData.priority} onValueChange={(value: any) => setFormData({ ...formData, priority: value })}>
+              <Select value={formData.priority} onValueChange={value => setFormData({ ...formData, priority: value as Task["priority"] })}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>

@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { AddCategoryDialog } from "@/components/AddCategoryDialog";
+import type { LucideIcon } from "lucide-react";
 import { 
   Home, 
   Trees, 
@@ -18,7 +19,7 @@ import {
 interface Category {
   id: string;
   name: string;
-  icon: any;
+  icon: LucideIcon;
   description: string;
   taskCount: number;
   completedCount: number;
@@ -98,12 +99,12 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
   };
 
   const familyMembers = [
-    { name: "Pai", points: 95, avatar: "P" },
-    { name: "Mãe", points: 88, avatar: "M" },
-    { name: "Filipa", points: 72, avatar: "F" },
-    { name: "Inês", points: 68, avatar: "I" },
-    { name: "Marta", points: 63, avatar: "M" },
-    { name: "Tomás", points: 45, avatar: "T" }
+    { name: "Pessoa A", points: 95, avatar: "P" },
+    { name: "Pessoa B", points: 88, avatar: "M" },
+    { name: "Pessoa C", points: 72, avatar: "F" },
+    { name: "Pessoa D", points: 68, avatar: "I" },
+    { name: "Pessoa E", points: 63, avatar: "M" },
+    { name: "Pessoa F", points: 45, avatar: "T" }
   ];
 
   return (

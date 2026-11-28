@@ -1,0 +1,59 @@
+.homebase {
+  min-height: 100dvh;
+  color: #242720;
+  background: #f6f5ef;
+  --primary: 151 39% 28%;
+  --ring: 151 39% 28%;
+  --muted-foreground: 86 10% 34%;
+}
+
+.auth-card {
+  @apply mx-auto my-16 grid max-w-md gap-5 rounded-2xl border bg-white p-6 sm:p-8;
+  width: calc(100% - 2rem);
+  --primary: 151 39% 28%;
+  --ring: 151 39% 28%;
+}
+
+.homebase-header { @apply border-b bg-white; }
+.header-inner, .nav, .homebase-main { @apply mx-auto w-full max-w-6xl px-4 sm:px-8; }
+.header-inner { @apply flex flex-wrap items-center justify-between gap-3 py-4; }
+.brand { @apply inline-flex items-center gap-2 text-xl font-bold tracking-tight; color: #285641; }
+.nav { @apply flex flex-wrap gap-x-5 gap-y-1; }
+.nav a { @apply inline-flex min-h-11 items-center border-b-2 border-transparent text-sm font-medium; }
+.nav a.active { @apply border-current text-primary; }
+.homebase-main { @apply py-6 sm:py-10; }
+.homebase h1, .auth-card h1 { @apply text-3xl font-bold tracking-tight sm:text-4xl; overflow-wrap: anywhere; }
+.homebase h2 { @apply text-xl font-semibold tracking-tight; overflow-wrap: anywhere; }
+.stack { @apply grid min-w-0 gap-4; }
+.stack label, .filters label { @apply grid min-w-0 gap-1.5 text-sm font-medium; }
+.field { @apply min-h-11 w-full rounded-md border bg-white px-3 py-2 text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary; }
+.member-control { @apply flex flex-wrap items-center gap-3 text-sm font-medium; }
+.member-control .field { @apply w-full max-w-xs; }
+.actions { @apply flex flex-wrap items-center gap-2; }
+.actions button, .section-heading button { @apply min-h-11 min-w-11; }
+.section-heading { @apply flex flex-wrap items-center justify-between gap-3; }
+.filters { @apply grid gap-3 sm:grid-cols-2; }
+.panel { @apply min-w-0 rounded-2xl border bg-white p-4 sm:p-5; }
+.cards { @apply grid min-w-0 gap-3 sm:grid-cols-2; }
+.cards progress { @apply h-2 w-full accent-primary; }
+.board-grid { @apply grid items-start gap-4 md:grid-cols-2; }
+.task-list { @apply grid gap-2; }
+.task-row { @apply flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4; overflow-wrap: anywhere; }
+.task-row > div:first-child { @apply min-w-0 flex-1 basis-44; }
+.board .task-row { @apply bg-background; }
+.board .task-row strong { @apply text-lg; }
+.board .task-row button { @apply min-h-12; }
+.muted { @apply text-muted-foreground; }
+.empty { @apply rounded-xl border border-dashed p-4 text-sm text-muted-foreground; }
+.notice { @apply rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950; }
+.confirmation { @apply rounded-lg border border-green-300 bg-green-50 p-3 text-sm text-green-950; }
+.text-link { @apply font-medium text-primary underline underline-offset-4; }
+
+.household-dialog {
+  width: min(calc(100vw - 2rem), 32rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  border-radius: 1rem;
+  --primary: 151 39% 28%;
+  --ring: 151 39% 28%;
+}

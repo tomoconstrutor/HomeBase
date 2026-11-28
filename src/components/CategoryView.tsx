@@ -37,7 +37,7 @@ const mockTasks: Task[] = [
     description: "Cortar a relva da frente e traseira",
     category: "Exterior",
     dueDate: "2024-01-15",
-    assignedTo: ["Pai"],
+    assignedTo: ["Pessoa A"],
     priority: "media",
     points: 20,
     completed: false,
@@ -49,7 +49,7 @@ const mockTasks: Task[] = [
     name: "Podar as plantas",
     description: "Podar as plantas do jardim",
     category: "Exterior",
-    assignedTo: ["Mãe", "Filipa"],
+    assignedTo: ["Pessoa B", "Pessoa C"],
     priority: "baixa",
     points: 15,
     completed: true,
@@ -62,7 +62,7 @@ const mockTasks: Task[] = [
     description: "Limpeza semanal da piscina",
     category: "Exterior",
     dueDate: "2024-01-12",
-    assignedTo: ["Tomás"],
+    assignedTo: ["Pessoa F"],
     priority: "alta",
     points: 25,
     completed: false,
@@ -102,7 +102,7 @@ export function CategoryView({ categoryName, onBack }: CategoryViewProps) {
     if (pendingTasks.length === 0) return;
     
     const randomTask = pendingTasks[Math.floor(Math.random() * pendingTasks.length)];
-    const familyMembers = ["Pai", "Mãe", "Filipa", "Inês", "Marta", "Tomás"];
+    const familyMembers = ["Pessoa A", "Pessoa B", "Pessoa C", "Pessoa D", "Pessoa E", "Pessoa F"];
     const randomMember = familyMembers[Math.floor(Math.random() * familyMembers.length)];
     
     setTasks(prev => prev.map(task => 

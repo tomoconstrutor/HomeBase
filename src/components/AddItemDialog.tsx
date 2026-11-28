@@ -20,15 +20,15 @@ interface AddItemDialogProps {
   onAddItem: (item: Omit<GroceryItem, 'id' | 'bought'>) => void;
 }
 
-const familyMembers = ["Pai", "Mãe", "Filipa", "Inês", "Marta", "Tomás"];
+const familyMembers = ["Pessoa A", "Pessoa B", "Pessoa C", "Pessoa D", "Pessoa E", "Pessoa F"];
 
 export function AddItemDialog({ onAddItem }: AddItemDialogProps) {
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
-    category: "comida" as const,
+    category: "comida" as GroceryItem["category"],
     quantity: "",
-    priority: "baixa" as const,
+    priority: "baixa" as GroceryItem["priority"],
     addedBy: familyMembers[0]
   });
 
@@ -84,7 +84,7 @@ export function AddItemDialog({ onAddItem }: AddItemDialogProps) {
 
           <div className="space-y-2">
             <Label htmlFor="category">Categoria</Label>
-            <Select value={formData.category} onValueChange={(value: any) => setFormData({ ...formData, category: value })}>
+            <Select value={formData.category} onValueChange={value => setFormData({ ...formData, category: value as GroceryItem["category"] })}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
@@ -99,7 +99,7 @@ export function AddItemDialog({ onAddItem }: AddItemDialogProps) {
 
           <div className="space-y-2">
             <Label htmlFor="priority">Prioridade</Label>
-            <Select value={formData.priority} onValueChange={(value: any) => setFormData({ ...formData, priority: value })}>
+            <Select value={formData.priority} onValueChange={value => setFormData({ ...formData, priority: value as GroceryItem["priority"] })}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
