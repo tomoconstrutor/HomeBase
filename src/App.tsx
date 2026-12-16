@@ -16,13 +16,16 @@ function SignIn() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const fields = new FormData(event.currentTarget);
+    const email = event.currentTarget.elements.namedItem("email");
+    const password = event.currentTarget.elements.namedItem("password");
+    if (!(email instanceof HTMLInputElement) || !(password instanceof HTMLInputElement)) return;
+
     setPending(true);
     setError("");
     try {
       const result = await supabase.auth.signInWithPassword({
-        email: String(fields.get("email")).trim(),
-        password: String(fields.get("password")),
+        email: email.value.trim(),
+        password: password.value,
       });
       if (result.error) {
         setError(result.error.status === 400 ? "Confirma o email e a palavra-passe." : "Não foi possível entrar. Tenta novamente.");
