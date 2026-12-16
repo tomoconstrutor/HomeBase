@@ -1,4 +1,4 @@
-import { supabase, readHousehold } from "./household";
+import { supabase } from "./household";
 import type { Chore, Named, Snapshot } from "./household";
 
 export type Area = Named & { icon: string; description: string };
@@ -15,18 +15,40 @@ export type CarRecord = {
   color?: string; mileage?: string; next_service: string | null;
   next_inspection: string | null; fuel_level: number;
 };
-export type OriginalData = Omit<Snapshot, "categories" | "chores"> & {
-  categories: Area[]; chores: TaskRecord[]; groceries: GroceryRecord[]; cars: CarRecord[];
+export type OriginalData = Pick<Snapshot, "members"> & {
+  categories: Area[]; chores: TaskRecord[];
 };
 
+export const originalKeys = {
+  home: ["original-homebase"],
+  groceryCounts: ["homebase-grocery-counts"],
+  groceries: ["homebase-groceries"],
+  cars: ["homebase-cars"],
+  feedback: ["family-feedback"],
+  history: ["completion-history"],
+} as const;
+
 export async function loadOriginalData(signal: AbortSignal): Promise<OriginalData> {
-  const [base, groceries, cars] = await Promise.all([
-    readHousehold(signal),
-    supabase.from("grocery_items").select("*").order("created_at").abortSignal(signal),
-    supabase.from("cars").select("*").order("created_at").abortSignal(signal),
-  ]);
-  if (groceries.error) throw groceries.error;
-  if (cars.error) throw cars.error;
-  return { ...base, categories: base.categories as Area[], chores: base.chores as TaskRecord[],
-    groceries: groceries.data, cars: cars.data };
+  const { data, error } = await supabase.rpc("home_dashboard").abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+export async function loadGroceryCounts(signal: AbortSignal): Promise<{ total: number; bought: number }> {
+  const { data, error } = await supabase.rpc("grocery_counts").abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+export async function loadGroceries(signal: AbortSignal): Promise<GroceryRecord[]> {
+  const { data, error } = await supabase.from("grocery_items").select("id, name, category, quantity, priority, bought, added_by")
+    .order("created_at").order("id").abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+export async function loadCars(signal: AbortSignal): Promise<CarRecord[]> {
+  const { data, error } = await supabase.from("cars").select("*").order("created_at").abortSignal(signal);
+  if (error) throw error;
+  return data;
 }

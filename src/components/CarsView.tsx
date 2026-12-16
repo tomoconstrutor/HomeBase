@@ -1,6 +1,8 @@
 import { useOriginalData } from "@/hooks/use-original-data";
 import { formatDueDate, supabase, todayInLisbon } from "@/lib/household";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { loadCars, originalKeys } from "@/lib/original-data";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Car, Fuel, Wrench, FileText, Calendar, Edit2, Trash2, AlertTriangle } from "lucide-react";
@@ -31,8 +33,10 @@ interface CarsViewProps {
 }
 
 export function CarsView({ onBack }: CarsViewProps) {
-  const { data, write } = useOriginalData();
-  const cars: CarItem[] = data.cars.map(({ fuel_level, next_service, next_inspection, ...car }) => ({
+  const { write } = useOriginalData();
+  const query = useQuery({ queryKey: originalKeys.cars, queryFn: ({ signal }) => loadCars(signal),
+    refetchInterval: 30_000, refetchOnWindowFocus: "always" });
+  const cars: CarItem[] = (query.data ?? []).map(({ fuel_level, next_service, next_inspection, ...car }) => ({
     ...car, fuelLevel: fuel_level, nextService: next_service ?? "", nextInspection: next_inspection ?? "",
   }));
   const [editingCar, setEditingCar] = useState<CarItem | null>(null);
@@ -47,10 +51,10 @@ export function CarsView({ onBack }: CarsViewProps) {
     return { name: name.trim(), plate: plate.trim(), owner: owner.trim(), year, color, mileage,
       fuel_level: fuelLevel, next_service: nextService || null, next_inspection: nextInspection || null };
   }
-  const addCar = (car: Omit<CarItem, "id">) => write(() => supabase.from("cars").insert(carFields(car)));
-  const editCar = (car: CarItem) => write(() => supabase.from("cars").update(carFields(car)).eq("id", car.id).select("id").single());
+  const addCar = (car: Omit<CarItem, "id">) => write(() => supabase.from("cars").insert(carFields(car)), "cars");
+  const editCar = (car: CarItem) => write(() => supabase.from("cars").update(carFields(car)).eq("id", car.id).select("id").single(), "cars");
   async function deleteCar(id: string) {
-    if (await write(() => supabase.from("cars").delete().eq("id", id).select("id").single())) {
+    if (await write(() => supabase.from("cars").delete().eq("id", id).select("id").single(), "cars")) {
       toast({ title: "Carro removido", description: "O carro foi removido com sucesso" });
     }
   }
@@ -63,7 +67,7 @@ export function CarsView({ onBack }: CarsViewProps) {
       const saved = await write(() => supabase.from("cars").update({
         next_service: schedule.nextService || null,
         next_inspection: schedule.nextInspection || null,
-      }).eq("id", schedule.id).select("id").single());
+      }).eq("id", schedule.id).select("id").single(), "cars");
       if (saved) setSchedule(null);
     } finally {
       setSavingSchedule(false);
@@ -100,14 +104,23 @@ export function CarsView({ onBack }: CarsViewProps) {
     }
   };
 
+  if (!query.data) return <div className="space-y-3 p-4">
+    <Button variant="outline" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Voltar</Button>
+    {query.isError ? <div className="space-y-2">
+      <p role="alert">Não foi possível carregar os carros.</p>
+      <Button variant="outline" onClick={() => query.refetch()}>Tentar novamente</Button>
+    </div> : <p role="status">A carregar os carros…</p>}
+  </div>;
+
   return (
     <div className="min-h-screen bg-background p-4 space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <Button
           variant="ghost"
           size="icon"
           onClick={onBack}
+          aria-label="Voltar"
           className="shrink-0"
         >
           <ArrowLeft className="h-5 w-5" />
@@ -116,7 +129,7 @@ export function CarsView({ onBack }: CarsViewProps) {
           <h1 className="text-2xl font-bold bg-gradient-primary bg-clip-text text-transparent">
             Gestão de Carros
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-muted-foreground">
             Manutenção e documentos dos veículos
           </p>
         </div>
@@ -128,14 +141,14 @@ export function CarsView({ onBack }: CarsViewProps) {
         {cars.map((car) => (
           <Card key={car.id} className="shadow-soft">
             <CardHeader>
-              <div className="flex items-start justify-between">
+              <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-gradient-primary text-white">
                     <Car className="h-6 w-6" />
                   </div>
                   <div>
                     <CardTitle className="text-lg">{car.name}</CardTitle>
-                    <p className="text-sm text-muted-foreground">{car.plate}</p>
+                    <p className="text-muted-foreground">{car.plate}</p>
                     {car.year && car.color && (
                       <p className="text-xs text-muted-foreground">{car.year} • {car.color}</p>
                     )}
@@ -146,7 +159,6 @@ export function CarsView({ onBack }: CarsViewProps) {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8"
                     aria-label={`Editar ${car.name}`}
                     onClick={() => setEditingCar(car)}
                   >
@@ -155,7 +167,7 @@ export function CarsView({ onBack }: CarsViewProps) {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 text-destructive"
+                    className="text-destructive"
                     aria-label={`Remover ${car.name}`}
                     onClick={() => setDeletingCarId(car.id)}
                   >

@@ -3,13 +3,14 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useOriginalData } from "@/hooks/use-original-data";
 import { formatCompletion, supabase } from "@/lib/household";
+import { originalKeys } from "@/lib/original-data";
 
 type Completion = { chore_id: string; completed_at: string; completed_by: string; reopened: boolean };
 
 export function CompletionHistoryDialog({ open, close }: { open: boolean; close: () => void }) {
   const { data } = useOriginalData();
   const history = useQuery({
-    queryKey: ["completion-history"],
+    queryKey: originalKeys.history,
     enabled: open,
     staleTime: 0,
     refetchOnMount: "always",
@@ -21,7 +22,7 @@ export function CompletionHistoryDialog({ open, close }: { open: boolean; close:
   });
 
   return <Dialog open={open} onOpenChange={value => { if (!value) close(); }}>
-    <DialogContent className="max-h-[85dvh] overflow-y-auto">
+    <DialogContent className="max-h-[85vh] overflow-y-auto">
       <DialogHeader>
         <DialogTitle>Histórico de tarefas</DialogTitle>
         <DialogDescription>Tarefas concluídas, da mais recente para a mais antiga.</DialogDescription>
@@ -36,8 +37,8 @@ export function CompletionHistoryDialog({ open, close }: { open: boolean; close:
           const task = data.chores.find(chore => chore.id === event.chore_id);
           const person = data.members.find(member => member.id === event.completed_by)?.name;
           return <li className="space-y-1 py-3" key={`${event.chore_id}-${event.completed_at}`}>
-            <p className="font-medium">{task?.title ?? "Tarefa"}{event.reopened && <span className="ml-2 text-sm font-normal text-muted-foreground">Reaberta</span>}</p>
-            <p className="text-sm text-muted-foreground">{person ?? "Pessoa da família"} · {formatCompletion(event.completed_at)}</p>
+            <p className="font-medium">{task?.title ?? "Tarefa"}{event.reopened && <span className="ml-2 font-normal text-muted-foreground">Reaberta</span>}</p>
+            <p className="text-muted-foreground">{person ?? "Pessoa da família"} · {formatCompletion(event.completed_at)}</p>
           </li>;
         })}
       </ul> : <p>Ainda não há tarefas concluídas.</p>)}

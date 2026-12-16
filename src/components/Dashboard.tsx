@@ -1,12 +1,14 @@
 import { useOriginalData } from "@/hooks/use-original-data";
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase, todayInLisbon } from "@/lib/household";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { AddCategoryDialog } from "@/components/AddCategoryDialog";
-import { CompletionHistoryDialog } from "@/components/CompletionHistoryDialog";
+import { DailyTasks } from "@/components/DailyTasks";
 import { FamilyFeedback } from "@/components/FamilyFeedback";
+import { loadGroceryCounts, originalKeys } from "@/lib/original-data";
 import type { LucideIcon } from "lucide-react";
 import { 
   Home, 
@@ -17,8 +19,11 @@ import {
   ShoppingCart, 
   CheckCircle2, 
   Trophy,
-  Plus, Package
+  Package
 } from "lucide-react";
+
+const CompletionHistoryDialog = lazy(() => import("@/components/CompletionHistoryDialog")
+  .then(module => ({ default: module.CompletionHistoryDialog })));
 
 interface Category {
   id: string;
@@ -52,12 +57,21 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
     write(() => supabase.from("categories").insert({ ...area, name: area.name.trim() }));
 
   const [showHistory, setShowHistory] = useState(false);
+  const [today, setToday] = useState(todayInLisbon);
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(todayInLisbon()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const groceryCounts = useQuery({
+    queryKey: originalKeys.groceryCounts, queryFn: ({ signal }) => loadGroceryCounts(signal),
+    refetchInterval: 30_000, refetchOnWindowFocus: "always",
+  });
+  const groceryItems = groceryCounts.data;
 
   const totalTasks = data.chores.length;
   const completedTasks = data.chores.filter(task => task.completed_at).length;
-  const completedToday = data.chores.filter(task => task.completed_at && todayInLisbon(new Date(task.completed_at)) === todayInLisbon()).length;
+  const completedToday = data.chores.filter(task => task.completed_at && todayInLisbon(new Date(task.completed_at)) === today).length;
   const completionPercentage = totalTasks ? (completedTasks / totalTasks) * 100 : 0;
-  const groceryItems = { total: data.groceries.length, bought: data.groceries.filter(item => item.bought).length };
   const familyMembers = data.members.map(member => ({
     name: member.name, avatar: member.name.slice(0, 1).toLocaleUpperCase("pt-PT"),
     points: data.chores.filter(task => task.completed_by === member.id).reduce((sum, task) => sum + task.points, 0),
@@ -65,7 +79,9 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
 
   return (
     <div className="min-h-screen bg-background p-4 space-y-6">
-      {showHistory && <CompletionHistoryDialog open={showHistory} close={() => setShowHistory(false)} />}
+      {showHistory && <Suspense fallback={<p role="status">A carregar o histórico…</p>}>
+        <CompletionHistoryDialog open close={() => setShowHistory(false)} />
+      </Suspense>}
       {/* Header */}
       <div className="text-center space-y-2">
         <h1 className="text-3xl font-bold bg-gradient-primary bg-clip-text text-transparent">
@@ -75,6 +91,8 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
           Organize a sua casa em família
         </p>
       </div>
+
+      <DailyTasks today={today} />
 
       {/* Overall Progress */}
       <Card className="bg-gradient-card shadow-soft">
@@ -86,12 +104,12 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
-            <div className="flex justify-between text-sm">
+            <div className="flex justify-between">
               <span>Tarefas Concluídas</span>
               <span className="font-medium">{completedTasks}/{totalTasks}</span>
             </div>
             <Progress value={completionPercentage} className="h-3" />
-            <div className="text-center text-sm text-muted-foreground">
+            <div className="text-center text-muted-foreground">
               {Math.round(completionPercentage)}% concluído
             </div>
           </div>
@@ -123,7 +141,7 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
                     </div>
                     <div>
                       <CardTitle className="text-lg">{category.name}</CardTitle>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-muted-foreground">
                         {category.completedCount}/{category.taskCount} tarefas
                       </p>
                     </div>
@@ -150,14 +168,15 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              <div className="flex justify-between text-sm">
+              <div className="flex justify-between">
                 <span>Itens Comprados</span>
-                <span className="font-medium">{groceryItems.bought}/{groceryItems.total}</span>
+                <span className="font-medium">{groceryItems ? `${groceryItems.bought}/${groceryItems.total}` : "—"}</span>
               </div>
-              <Progress 
-                value={groceryItems.total ? (groceryItems.bought / groceryItems.total) * 100 : 0}
+              <Progress
+                value={groceryItems?.total ? (groceryItems.bought / groceryItems.total) * 100 : 0}
                 className="h-2"
               />
+              {groceryCounts.isError && <p role="status">Total indisponível.</p>}
               <Button variant="outline" className="w-full" size="sm" onClick={onGroceryClick}>
                 Ver Lista Completa
               </Button>
@@ -178,7 +197,7 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
               <div className="text-2xl font-bold text-success">
                 {completedToday}
               </div>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-muted-foreground">
                 Tarefas concluídas hoje
               </p>
               <Button 
@@ -203,7 +222,7 @@ export function Dashboard({ onCategoryClick, onGroceryClick, onCarsClick }: Dash
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              <p className="text-sm text-muted-foreground">
+              <p className="text-muted-foreground">
                 Gestão de manutenção e documentos dos carros da família
               </p>
               <Button 

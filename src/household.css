@@ -25,7 +25,7 @@
 .homebase h1, .auth-card h1 { @apply text-3xl font-bold tracking-tight sm:text-4xl; overflow-wrap: anywhere; }
 .homebase h2 { @apply text-xl font-semibold tracking-tight; overflow-wrap: anywhere; }
 .stack { @apply grid min-w-0 gap-4; }
-.stack label, .filters label { @apply grid min-w-0 gap-1.5 text-sm font-medium; }
+.stack label, .filters label { @apply grid min-w-0 gap-1.5 text-base font-medium; }
 .field { @apply min-h-11 w-full rounded-md border bg-white px-3 py-2 text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary; }
 .member-control { @apply flex flex-wrap items-center gap-3 text-sm font-medium; }
 .member-control .field { @apply w-full max-w-xs; }
@@ -45,7 +45,7 @@
 .board .task-row button { @apply min-h-12; }
 .muted { @apply text-muted-foreground; }
 .empty { @apply rounded-xl border border-dashed p-4 text-sm text-muted-foreground; }
-.notice { @apply rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950; }
+.notice { @apply rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-950; }
 .confirmation { @apply rounded-lg border border-green-300 bg-green-50 p-3 text-sm text-green-950; }
 .text-link { @apply font-medium text-primary underline underline-offset-4; }
 

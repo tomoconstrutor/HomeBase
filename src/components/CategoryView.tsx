@@ -1,5 +1,6 @@
 import { useOriginalData } from "@/hooks/use-original-data";
-import { formatDueDate, supabase } from "@/lib/household";
+import { finishChore, formatDueDate, supabase, todayInLisbon } from "@/lib/household";
+import type { Recurrence } from "@/lib/household";
 import { toast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,7 +35,7 @@ interface Task {
   completed: boolean;
   needsAttention: boolean;
   comments: number;
-  recurrence: string;
+  recurrence: Recurrence;
 }
 
 const priorityColors = {
@@ -61,11 +62,11 @@ export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
     priority: task.priority, dueDate: task.due_on, points: task.points, completed: Boolean(task.completed_at),
     needsAttention: task.needs_attention, comments: task.comments, recurrence: task.recurrence,
   }));
-  function addTask(task: { name: string; description: string; assignedTo: string[]; priority: Task["priority"]; dueDate?: string; points: number }) {
+  function addTask(task: Pick<Task, "name" | "description" | "assignedTo" | "priority" | "dueDate" | "points" | "recurrence">) {
     return write(() => supabase.from("chores").insert({
       title: task.name.trim(), description: task.description, category_id: categoryId,
       member_id: task.assignedTo[0], assigned_ids: task.assignedTo, priority: task.priority,
-      due_on: task.dueDate || null, points: task.points,
+      due_on: task.dueDate || null, points: task.points, recurrence: task.recurrence,
     }));
   }
   function assignRandomTask() {
@@ -90,8 +91,9 @@ export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
       toast({ title: "Escolhe o teu nome antes de concluir a tarefa", variant: "destructive" });
       return;
     }
-    return write(() => supabase.from("chores").update({ completed_by: actor })
-      .eq("id", task.id).is("completed_at", null).select("id").single());
+    return write(async () => ({
+      error: await finishChore(task.id, actor) ? null : { code: "CHORE_ALREADY_COMPLETED" },
+    }));
   }
   
   const completedTasks = tasks.filter(task => task.completed);
@@ -163,14 +165,15 @@ export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
           ))}
         </div>
         
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-3">
             {task.dueDate && (
               <div className="flex items-center gap-1">
                 <Calendar className="h-4 w-4" />
-                {formatDueDate(task.dueDate)}
+                {!task.completed && task.dueDate < todayInLisbon() ? "Em atraso · " : ""}{formatDueDate(task.dueDate)}
               </div>
             )}
+            {task.recurrence !== "none" && <span>{task.recurrence === "daily" ? "Todos os dias" : "Todas as semanas"}</span>}
             {task.comments > 0 && (
               <div className="flex items-center gap-1">
                 <MessageSquare className="h-4 w-4" />
@@ -193,7 +196,7 @@ export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
   return (
     <div className="min-h-screen bg-background p-4 space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-3">
         <Button variant="outline" size="sm" onClick={onBack}>
           <ArrowLeft className="h-4 w-4 mr-2" />
           Voltar
@@ -253,7 +256,7 @@ export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
           <form className="space-y-4" onSubmit={saveSchedule}>
             <div className="space-y-2">
               <Label htmlFor="schedule-task">Tarefa</Label>
-              <select id="schedule-task" required className="w-full rounded-md border bg-background p-2"
+              <select id="schedule-task" required className="field"
                 value={schedule.id} disabled={savingSchedule} onChange={event => {
                   const task = pendingTasks.find(item => item.id === event.target.value);
                   if (task) setSchedule({ id: task.id, date: task.dueDate ?? "" });
@@ -273,7 +276,7 @@ export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
 
       {/* Tasks Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-4">
           <TabsTrigger value="todas">Todas ({tasks.length})</TabsTrigger>
           <TabsTrigger value="pendentes">Pendentes ({pendingTasks.length})</TabsTrigger>
           <TabsTrigger value="concluidas">Concluídas ({completedTasks.length})</TabsTrigger>

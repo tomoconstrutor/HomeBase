@@ -1,285 +1,173 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Coffee, Heart, Package, ShoppingCart, Sparkles } from "lucide-react";
+import { AddItemDialog } from "@/components/AddItemDialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useOriginalData } from "@/hooks/use-original-data";
 import { supabase } from "@/lib/household";
-import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Progress } from "@/components/ui/progress";
-import { Checkbox } from "@/components/ui/checkbox";
-import { AddItemDialog } from "@/components/AddItemDialog";
-import { 
-  ShoppingCart,
-  Plus,
-  ArrowLeft,
-  Package,
-  Sparkles,
-  Coffee,
-  Heart
-} from "lucide-react";
+import { loadGroceries, originalKeys } from "@/lib/original-data";
+import type { GroceryRecord } from "@/lib/original-data";
 
-interface GroceryItem {
-  id: string;
-  name: string;
-  category: "comida" | "higiene" | "limpeza" | "outros";
-  quantity: string;
-  priority: "baixa" | "alta";
-  bought: boolean;
-  addedBy: string;
-}
-
-const categoryIcons = {
-  comida: <Coffee className="h-4 w-4" />,
-  higiene: <Heart className="h-4 w-4" />,
-  limpeza: <Sparkles className="h-4 w-4" />,
-  outros: <Package className="h-4 w-4" />
+const categories = {
+  comida: { icon: Coffee, color: "bg-orange-100 text-orange-800" },
+  higiene: { icon: Heart, color: "bg-blue-100 text-blue-800" },
+  limpeza: { icon: Sparkles, color: "bg-purple-100 text-purple-800" },
+  outros: { icon: Package, color: "bg-gray-100 text-gray-800" },
 };
 
-const categoryColors = {
-  comida: "bg-orange-100 text-orange-800",
-  higiene: "bg-blue-100 text-blue-800",
-  limpeza: "bg-purple-100 text-purple-800",
-  outros: "bg-gray-100 text-gray-800"
-};
-
-const priorityColors = {
-  baixa: "bg-green-100 text-green-800",
-  alta: "bg-red-100 text-red-800"
-};
-
-interface GroceryListProps {
-  onBack: () => void;
-}
-
-export function GroceryList({ onBack }: GroceryListProps) {
+export function GroceryList({ onBack }: { onBack: () => void }) {
+  const { data: { members }, write } = useOriginalData();
+  const queryClient = useQueryClient();
+  const query = useQuery({
+    queryKey: originalKeys.groceries, queryFn: ({ signal }) => loadGroceries(signal),
+    refetchInterval: 30_000, refetchOnWindowFocus: "always",
+  });
   const [activeTab, setActiveTab] = useState("todos");
-  const { data, write } = useOriginalData();
-  const items: GroceryItem[] = data.groceries.map(item => ({ ...item,
-    addedBy: data.members.find(member => member.id === item.added_by)?.name ?? "",
-  }));
-  const [selectedItems, setSelectedItems] = useState<string[]>([]);
+  const [savingItem, setSavingItem] = useState<string | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const [message, setMessage] = useState("");
+  const [lastBoughtId, setLastBoughtId] = useState("");
+  const [failedItem, setFailedItem] = useState<string | null>(null);
+  const items = query.data ?? [];
+  const pending = items.filter(item => !item.bought);
+  const bought = items.filter(item => item.bought);
+  const lastBought = bought.find(item => item.id === lastBoughtId);
+  const priority = pending.filter(item => item.priority === "alta");
+  const percentage = items.length ? Math.round(bought.length / items.length * 100) : 0;
+  const lists = [
+    { key: "todos", label: "Todos", items: [...pending, ...bought] },
+    { key: "pendentes", label: "Pendentes", items: pending },
+    { key: "comprados", label: "Comprados", items: bought },
+    { key: "prioridade", label: "Prioridade", items: priority },
+  ];
 
-  const addItem = ({ addedBy, ...item }: Omit<GroceryItem, "id" | "bought">) =>
-    write(() => supabase.from("grocery_items").insert({ ...item, name: item.name.trim(), added_by: addedBy }));
-  const clearBoughtItems = () => write(() => supabase.from("grocery_items").delete().eq("bought", true));
-  async function toggleMultipleSelect() {
-    if (selectedItems.length && await write(() => supabase.from("grocery_items").update({ bought: true }).in("id", selectedItems))) {
-      setSelectedItems([]);
-    }
+  async function addItem(item: Omit<GroceryRecord, "bought">) {
+    const saved = await write(() => supabase.from("grocery_items")
+      .upsert(item, { onConflict: "id", ignoreDuplicates: true }), "groceries");
+    if (saved) setMessage(`${item.name} · Guardado.`);
+    return saved;
   }
 
-  const totalItems = items.length;
-  const boughtItems = items.filter(item => item.bought).length;
-  const pendingItems = items.filter(item => !item.bought);
-  const highPriorityItems = items.filter(item => item.priority === "alta" && !item.bought);
-
-  const getSortedItems = (itemsToSort: GroceryItem[]) => {
-    return [...itemsToSort].sort((a, b) => {
-      if (a.bought === b.bought) return 0;
-      return a.bought ? 1 : -1; // Bought items go to the end
-    });
-  };
-
-  const getFilteredItems = () => {
-    let filtered;
-    switch (activeTab) {
-      case "pendentes":
-        filtered = pendingItems;
-        break;
-      case "comprados":
-        filtered = items.filter(item => item.bought);
-        break;
-      case "prioridade":
-        filtered = highPriorityItems;
-        break;
-      default:
-        filtered = items;
+  async function toggleBought(item: GroceryRecord) {
+    if (savingItem || clearing) return;
+    setSavingItem(item.id);
+    setFailedItem(null);
+    setMessage("");
+    const saved = await write(() => supabase.from("grocery_items").update({ bought: !item.bought })
+      .eq("id", item.id).eq("bought", item.bought).select("id").single(), "groceries");
+    if (saved) {
+      queryClient.setQueryData<GroceryRecord[]>(originalKeys.groceries, current => current?.map(row =>
+        row.id === item.id ? { ...row, bought: !item.bought } : row));
+      setLastBoughtId(item.bought ? "" : item.id);
+      setMessage(item.bought ? `${item.name} · Voltou aos pendentes. Guardado.` : `${item.name} · Comprado. Guardado.`);
+    } else {
+      setFailedItem(item.id);
     }
-    return getSortedItems(filtered);
-  };
-
-  function toggleItemBought(itemId: string) {
-    const item = items.find(grocery => grocery.id === itemId);
-    if (item) return write(() => supabase.from("grocery_items").update({ bought: !item.bought })
-      .eq("id", item.id).eq("bought", item.bought).select("id").single());
+    setSavingItem(null);
   }
 
-  const GroceryItemCard = ({ item }: { item: GroceryItem }) => {
-    const isSelected = selectedItems.includes(item.id);
-    
-    return (
-      <Card className={`transition-all duration-200 ${
-        item.bought ? 'bg-success/5 border-success/20' : 'hover:shadow-soft'
-      }`}>
-        <CardContent className="pt-4">
-          <div className="flex items-center gap-3">
-            <Checkbox 
-              checked={item.bought || isSelected}
-              onCheckedChange={(checked) => {
-                if (item.bought) {
-                  toggleItemBought(item.id);
-                } else {
-                  // Handle selection for multi-select
-                  if (checked) {
-                    setSelectedItems(prev => [...prev, item.id]);
-                  } else {
-                    setSelectedItems(prev => prev.filter(id => id !== item.id));
-                  }
-                }
-              }}
-              className="mt-1"
-            />
-            <div className="flex-1 space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className={`font-medium ${item.bought ? 'line-through text-muted-foreground' : ''}`}>
-                  {item.name}
-                </h3>
-                <div className="flex items-center gap-2">
-                  {item.priority === "alta" && (
-                    <Badge className={priorityColors[item.priority]} variant="secondary">
-                      Prioridade Alta
-                    </Badge>
-                  )}
-                </div>
-              </div>
-              
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <span>{item.quantity}</span>
-                  <span>•</span>
-                  <span>Por {item.addedBy}</span>
-                </div>
-                <Badge className={categoryColors[item.category]} variant="secondary">
-                  {categoryIcons[item.category]}
-                  <span className="ml-1 capitalize">{item.category}</span>
-                </Badge>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  };
+  async function clearBought() {
+    if (clearing || savingItem || !bought.length) return;
+    setClearing(true);
+    const ids = bought.map(item => item.id);
+    const saved = await write(() => supabase.from("grocery_items").delete().eq("bought", true).in("id", ids), "groceries");
+    if (saved) setMessage("Compras concluídas removidas. Guardado.");
+    setClearing(false);
+  }
 
-  return (
-    <div className="min-h-screen bg-background p-4 space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Button variant="outline" size="sm" onClick={onBack}>
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Voltar
-        </Button>
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <ShoppingCart className="h-6 w-6 text-primary" />
-            Lista de Compras
-          </h1>
-          <p className="text-muted-foreground">
-            {pendingItems.length} itens pendentes • {boughtItems} comprados
-          </p>
-        </div>
+  return <div className="min-h-screen space-y-6 bg-background p-4">
+    <div className="flex flex-wrap items-center gap-4">
+      <Button variant="outline" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Voltar</Button>
+      <div>
+        <h1 className="flex items-center gap-2 text-2xl font-bold">
+          <ShoppingCart className="h-6 w-6 text-primary" />Lista de Compras
+        </h1>
+        {query.data && <p className="text-muted-foreground">{pending.length} itens pendentes · {bought.length} comprados</p>}
       </div>
-
-      {/* Progress Overview */}
-      <Card className="bg-gradient-card shadow-soft">
-        <CardContent className="pt-6">
-          <div className="space-y-3">
-            <div className="flex justify-between text-sm">
-              <span>Progresso das Compras</span>
-              <span className="font-medium">
-                {boughtItems}/{totalItems}
-              </span>
-            </div>
-            <Progress 
-              value={(boughtItems / totalItems) * 100} 
-              className="h-3" 
-            />
-            <div className="text-center text-sm text-muted-foreground">
-              {Math.round((boughtItems / totalItems) * 100)}% concluído
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Quick Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: "Total", value: totalItems, color: "text-foreground" },
-          { label: "Pendentes", value: pendingItems.length, color: "text-warning" },
-          { label: "Comprados", value: boughtItems, color: "text-success" },
-          { label: "Prioridade", value: highPriorityItems.length, color: "text-destructive" }
-        ].map((stat) => (
-          <Card key={stat.label} className="text-center">
-            <CardContent className="pt-4">
-              <div className={`text-2xl font-bold ${stat.color}`}>
-                {stat.value}
-              </div>
-              <p className="text-sm text-muted-foreground">{stat.label}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* Action Buttons */}
-      <div className="flex gap-2 flex-wrap">
-        <AddItemDialog onAddItem={addItem} />
-        <Button 
-          variant="outline"
-          onClick={toggleMultipleSelect}
-          disabled={selectedItems.length === 0}
-        >
-          {selectedItems.length > 0 ? `Marcar ${selectedItems.length} itens` : "Marcar Múltiplos"}
-        </Button>
-        <Button 
-          variant="outline"
-          onClick={clearBoughtItems}
-          disabled={boughtItems === 0}
-        >
-          Limpar Comprados
-        </Button>
-      </div>
-
-      {/* Items Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="todos">Todos ({totalItems})</TabsTrigger>
-          <TabsTrigger value="pendentes">Pendentes ({pendingItems.length})</TabsTrigger>
-          <TabsTrigger value="comprados">Comprados ({boughtItems})</TabsTrigger>
-          <TabsTrigger value="prioridade">Prioridade ({highPriorityItems.length})</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="todos" className="space-y-3">
-          {getFilteredItems().map((item) => (
-            <GroceryItemCard key={item.id} item={item} />
-          ))}
-        </TabsContent>
-
-        <TabsContent value="pendentes" className="space-y-3">
-          {getFilteredItems().map((item) => (
-            <GroceryItemCard key={item.id} item={item} />
-          ))}
-        </TabsContent>
-
-        <TabsContent value="comprados" className="space-y-3">
-          {getFilteredItems().map((item) => (
-            <GroceryItemCard key={item.id} item={item} />
-          ))}
-        </TabsContent>
-
-        <TabsContent value="prioridade" className="space-y-3">
-          {getFilteredItems().map((item) => (
-            <GroceryItemCard key={item.id} item={item} />
-          ))}
-        </TabsContent>
-      </Tabs>
-
-      {getFilteredItems().length === 0 && (
-        <Card className="py-12">
-          <CardContent className="text-center">
-            <p className="text-muted-foreground">Nenhum item encontrado</p>
-          </CardContent>
-        </Card>
-      )}
     </div>
-  );
+
+    {query.isPending && <p role="status">A carregar as compras…</p>}
+    {query.isError && <div className="space-y-2">
+      <p role="alert">Não foi possível atualizar as compras.</p>
+      <Button variant="outline" onClick={() => query.refetch()}>Tentar novamente</Button>
+    </div>}
+    {query.data && <>
+      <Card className="bg-gradient-card shadow-soft">
+        <CardContent className="space-y-3 pt-6">
+          <div className="flex justify-between">
+            <span>Progresso das Compras</span><span className="font-medium">{bought.length}/{items.length}</span>
+          </div>
+          <Progress value={percentage} className="h-3" />
+          <p className="text-center text-muted-foreground">{percentage}% concluído</p>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        {[
+          { label: "Total", value: items.length, color: "text-foreground" },
+          { label: "Pendentes", value: pending.length, color: "text-warning" },
+          { label: "Comprados", value: bought.length, color: "text-success" },
+          { label: "Prioridade", value: priority.length, color: "text-destructive" },
+        ].map(stat => <Card key={stat.label} className="text-center">
+          <CardContent className="pt-4">
+            <p className={`text-2xl font-bold ${stat.color}`}>{stat.value}</p>
+            <p className="text-muted-foreground">{stat.label}</p>
+          </CardContent>
+        </Card>)}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <AddItemDialog onAddItem={addItem} />
+        <Button variant="outline" onClick={clearBought} disabled={!bought.length || clearing || !!savingItem}>
+          {clearing ? "A limpar…" : "Limpar Comprados"}
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-success" role="status">{message}</p>
+        {lastBought && (activeTab === "pendentes" || activeTab === "prioridade") &&
+          <Button variant="outline" disabled={!!savingItem || clearing} onClick={() => toggleBought(lastBought)}>Desfazer</Button>}
+      </div>
+      {failedItem && <p className="text-destructive" role="alert">Verifica a ligação. Se o estado da compra não mudou, volta a tocar no botão.</p>}
+
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+        <TabsList className="grid h-auto w-full grid-cols-2 md:grid-cols-4">
+          {lists.map(list => <TabsTrigger key={list.key} value={list.key}>{list.label} ({list.items.length})</TabsTrigger>)}
+        </TabsList>
+        {lists.map(list => <TabsContent key={list.key} value={list.key} className="space-y-3">
+          {activeTab === list.key && (list.items.length ? list.items.map(item => {
+            const category = categories[item.category];
+            const Icon = category.icon;
+            const author = members.find(member => member.id === item.added_by)?.name;
+            return <Card key={item.id} className={item.bought ? "border-success/20 bg-success/5" : "hover:shadow-soft"}>
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-4">
+                <div className="min-w-0 flex-1 basis-44 space-y-2 break-words">
+                  <h3 className="font-medium">{item.name}</h3>
+                  <p className="text-muted-foreground">{[item.quantity, author && `Por ${author}`].filter(Boolean).join(" · ")}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Badge className={category.color} variant="secondary">
+                      <Icon className="mr-1 h-4 w-4" />
+                      <span className="capitalize">{item.category}</span>
+                    </Badge>
+                    {item.priority === "alta" && <Badge variant="destructive">Prioridade alta</Badge>}
+                    {item.bought && <Badge variant="secondary">Comprado</Badge>}
+                  </div>
+                </div>
+                <Button variant={item.bought ? "outline" : "default"} className="min-h-12"
+                  aria-label={item.bought ? `Desfazer compra de ${item.name}` : `Comprado: ${item.name}`}
+                  disabled={!!savingItem || clearing} onClick={() => toggleBought(item)}>
+                  {savingItem === item.id ? "A guardar…" : item.bought ? "Desfazer" : "Comprado"}
+                </Button>
+              </CardContent>
+            </Card>;
+          }) : <Card className="py-12">
+            <CardContent className="text-center text-muted-foreground">Nenhum item encontrado</CardContent>
+          </Card>)}
+        </TabsContent>)}
+      </Tabs>
+    </>}
+  </div>;
 }
