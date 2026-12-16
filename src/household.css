@@ -2,16 +2,16 @@
   min-height: 100dvh;
   color: #242720;
   background: #f6f5ef;
-  --primary: 151 39% 28%;
-  --ring: 151 39% 28%;
-  --muted-foreground: 86 10% 34%;
+  --primary: 151, 39%, 28%;
+  --ring: 151, 39%, 28%;
+  --muted-foreground: 86, 10%, 34%;
 }
 
 .auth-card {
   @apply mx-auto my-16 grid max-w-md gap-5 rounded-2xl border bg-white p-6 sm:p-8;
   width: calc(100% - 2rem);
-  --primary: 151 39% 28%;
-  --ring: 151 39% 28%;
+  --primary: 151, 39%, 28%;
+  --ring: 151, 39%, 28%;
 }
 
 .homebase-header { @apply border-b bg-white; }
@@ -54,6 +54,6 @@
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
   border-radius: 1rem;
-  --primary: 151 39% 28%;
-  --ring: 151 39% 28%;
+  --primary: 151, 39%, 28%;
+  --ring: 151, 39%, 28%;
 }
