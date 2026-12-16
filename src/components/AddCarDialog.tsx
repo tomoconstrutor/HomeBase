@@ -19,7 +19,7 @@ interface CarFormData {
 }
 
 interface AddCarDialogProps {
-  onAddCar: (car: Omit<CarFormData, "fuelLevel"> & { fuelLevel: number; id: string }) => Promise<boolean>;
+  onAddCar: (car: CarFormData) => Promise<boolean>;
 }
 
 export function AddCarDialog({ onAddCar }: AddCarDialogProps) {
@@ -48,7 +48,7 @@ export function AddCarDialog({ onAddCar }: AddCarDialogProps) {
       return;
     }
 
-    if (!await onAddCar({ ...formData, id: crypto.randomUUID() })) return;
+    if (!await onAddCar(formData)) return;
 
     toast({
       title: "Sucesso",

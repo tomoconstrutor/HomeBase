@@ -1,5 +1,5 @@
 import { useOriginalData } from "@/hooks/use-original-data";
-import { supabase } from "@/lib/household";
+import { formatDueDate, supabase } from "@/lib/household";
 import { toast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -168,7 +168,7 @@ export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
             {task.dueDate && (
               <div className="flex items-center gap-1">
                 <Calendar className="h-4 w-4" />
-                {new Date(task.dueDate).toLocaleDateString('pt-PT', { timeZone: 'UTC' })}
+                {formatDueDate(task.dueDate)}
               </div>
             )}
             {task.comments > 0 && (

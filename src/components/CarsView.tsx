@@ -43,11 +43,11 @@ export function CarsView({ onBack }: CarsViewProps) {
   const details = cars.find(car => car.id === detailsId);
   const scheduleCar = cars.find(car => car.id === schedule?.id);
 
-  function carFields({ id: _id, fuelLevel, nextService, nextInspection, ...car }: CarItem) {
-    return { ...car, name: car.name.trim(), plate: car.plate.trim(), owner: car.owner.trim(),
+  function carFields({ fuelLevel, nextService, nextInspection, name, plate, owner, year, color, mileage }: Omit<CarItem, "id">) {
+    return { name: name.trim(), plate: plate.trim(), owner: owner.trim(), year, color, mileage,
       fuel_level: fuelLevel, next_service: nextService || null, next_inspection: nextInspection || null };
   }
-  const addCar = (car: CarItem) => write(() => supabase.from("cars").insert(carFields(car)));
+  const addCar = (car: Omit<CarItem, "id">) => write(() => supabase.from("cars").insert(carFields(car)));
   const editCar = (car: CarItem) => write(() => supabase.from("cars").update(carFields(car)).eq("id", car.id).select("id").single());
   async function deleteCar(id: string) {
     if (await write(() => supabase.from("cars").delete().eq("id", id).select("id").single())) {

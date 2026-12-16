@@ -57,23 +57,32 @@ export async function finishChore(id: string, memberId: string) {
   return data !== null;
 }
 
-const lisbonDate = new Intl.DateTimeFormat("en-CA", {
+const supportsIntl = typeof Intl !== "undefined" && typeof Intl.DateTimeFormat === "function";
+const lisbonDate = supportsIntl ? new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/Lisbon", year: "numeric", month: "2-digit", day: "2-digit",
-});
-const dueDate = new Intl.DateTimeFormat("pt-PT", { timeZone: "UTC", dateStyle: "medium" });
-const completionDate = new Intl.DateTimeFormat("pt-PT", {
-  timeZone: "Europe/Lisbon", dateStyle: "medium", timeStyle: "short",
-});
+}) : null;
+const completionDate = supportsIntl ? new Intl.DateTimeFormat("pt-PT", {
+  timeZone: "Europe/Lisbon", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+}) : null;
+const twoDigits = (number: number) => number < 10 ? `0${number}` : String(number);
+
+function localDate(date: Date) {
+  return `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
+}
 
 export function todayInLisbon(now = new Date()) {
-  const parts = Object.fromEntries(lisbonDate.formatToParts(now).map(({ type, value }) => [type, value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
+  // Older iPads can use the device timezone when Intl is unavailable.
+  const [day, month, year] = lisbonDate?.format(now).split("/") ?? [];
+  return year ? `${year}-${month}-${day}` : localDate(now);
 }
 
 export function formatDueDate(date: string) {
-  return dueDate.format(new Date(`${date}T00:00:00Z`));
+  const [year, month, day] = date.split("-");
+  return `${day}/${month}/${year}`;
 }
 
 export function formatCompletion(date: string) {
-  return completionDate.format(new Date(date));
+  const completed = new Date(date);
+  return completionDate?.format(completed)
+    ?? `${formatDueDate(localDate(completed))}, ${twoDigits(completed.getHours())}:${twoDigits(completed.getMinutes())}`;
 }

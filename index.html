@@ -8,7 +8,24 @@
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="auth-card" aria-live="polite">
+        <h1>HomeBase</h1>
+        <p id="startup-status">A carregar…</p>
+        <p id="startup-retry" hidden><a href="">Recarregar a página</a></p>
+        <noscript><p>Ativa o JavaScript para abrir o HomeBase.</p></noscript>
+      </main>
+    </div>
+    <script>
+      window.setTimeout(function () {
+        var status = document.getElementById("startup-status");
+        var retry = document.getElementById("startup-retry");
+        if (status && retry) {
+          status.textContent = "O HomeBase ainda não abriu. Verifica a ligação e recarrega a página.";
+          retry.hidden = false;
+        }
+      }, 12000);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
