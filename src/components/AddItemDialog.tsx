@@ -5,18 +5,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useOriginalData } from "@/hooks/use-original-data";
+import { newRecordId } from "@/lib/utils";
 import type { GroceryRecord } from "@/lib/original-data";
 
 type NewItem = Omit<GroceryRecord, "id" | "bought">;
 const emptyItem: NewItem = { name: "", category: "outros", quantity: "", priority: "baixa", added_by: "" };
-
-function purchaseId() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 15) | 64;
-  bytes[8] = (bytes[8] & 63) | 128;
-  const hex = Array.from(bytes, byte => ("0" + byte.toString(16)).slice(-2)).join("");
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
-}
 
 export function AddItemDialog({ onAddItem }: { onAddItem: (item: NewItem & { id: string }) => Promise<boolean> }) {
   const { data: { members }, actor } = useOriginalData();
@@ -35,7 +28,7 @@ export function AddItemDialog({ onAddItem }: { onAddItem: (item: NewItem & { id:
     const values = { ...item, name: item.name.trim(), quantity: item.quantity.trim(), added_by: author };
     const serialized = JSON.stringify(values);
     if (attempt.current?.values !== serialized) {
-      attempt.current = { id: purchaseId(), values: serialized };
+      attempt.current = { id: newRecordId(), values: serialized };
     }
     const saved = await onAddItem({ ...values, id: attempt.current.id });
     setSaving(false);

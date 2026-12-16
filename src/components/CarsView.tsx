@@ -51,7 +51,8 @@ export function CarsView({ onBack }: CarsViewProps) {
     return { name: name.trim(), plate: plate.trim(), owner: owner.trim(), year, color, mileage,
       fuel_level: fuelLevel, next_service: nextService || null, next_inspection: nextInspection || null };
   }
-  const addCar = (car: Omit<CarItem, "id">) => write(() => supabase.from("cars").insert(carFields(car)), "cars");
+  const addCar = (car: CarItem) => write(() => supabase.from("cars")
+    .upsert({ id: car.id, ...carFields(car) }, { onConflict: "id", ignoreDuplicates: true }), "cars");
   const editCar = (car: CarItem) => write(() => supabase.from("cars").update(carFields(car)).eq("id", car.id).select("id").single(), "cars");
   async function deleteCar(id: string) {
     if (await write(() => supabase.from("cars").delete().eq("id", id).select("id").single(), "cars")) {

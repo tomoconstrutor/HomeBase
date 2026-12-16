@@ -11,7 +11,7 @@ declare
   area uuid;
   task uuid;
   item uuid;
-  car uuid;
+  car uuid := gen_random_uuid();
   project uuid;
   completed timestamptz;
   feedback_id uuid;
@@ -53,7 +53,11 @@ begin
   if public.grocery_counts() <> '{"total":1,"bought":1}'::jsonb then
     raise exception 'Grocery counts did not reflect the purchase';
   end if;
-  insert into public.cars (name,plate,owner,fuel_level) values ('Carro','TESTE', 'Pessoa A',50) returning id into car;
+  insert into public.cars (id,name,plate,owner,fuel_level) values (car,'Carro','TESTE','Pessoa A',50);
+  insert into public.cars (id,name,plate,owner,fuel_level) values (car,'Carro','TESTE','Pessoa A',50) on conflict (id) do nothing;
+  if (select count(*) from public.cars where plate='TESTE') <> 1 then
+    raise exception 'Retrying a lost confirmation duplicated the car';
+  end if;
   update public.cars set fuel_level=60, next_service=current_date + 2, next_inspection=current_date + 3 where id=car;
   if not exists (select 1 from public.grocery_items where id=item and bought)
     or not exists (select 1 from public.cars where id=car and fuel_level=60
