@@ -5,9 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import type { Recurrence } from "@/lib/household";
 
 interface Task {
@@ -115,37 +113,31 @@ export function AddTaskDialog({ category, onAddTask }: AddTaskDialogProps) {
               />
             </div>
 
-            <div className="space-y-2">
-              <Label>Atribuir a</Label>
-              <div className="grid grid-cols-2 gap-2">
-                {members.map((member) => (
-                  <div key={member.id} className="flex items-center space-x-2">
-                    <Checkbox
-                      id={member.id}
-                      checked={formData.assignedTo.includes(member.id)}
-                      onCheckedChange={() => handleMemberToggle(member.id)}
-                    />
-                    <Label htmlFor={member.id} className="flex min-h-11 flex-1 items-center font-normal">
-                      {member.name}
-                    </Label>
-                  </div>
-                ))}
+            <fieldset className="min-w-0">
+              <legend className="mb-2 font-medium">Atribuir a</legend>
+              <div className="flex flex-wrap">
+                {members.map(member => {
+                  const checked = formData.assignedTo.includes(member.id);
+                  return <label key={member.id} className="person-filter">
+                    <input className="sr-only" type="checkbox" checked={checked} onChange={() => handleMemberToggle(member.id)} />
+                    <span className="person-filter-option">
+                      {checked && <Check className="person-filter-check" aria-hidden="true" />}
+                      <span>{member.name}</span>
+                    </span>
+                  </label>;
+                })}
               </div>
-            </div>
+            </fieldset>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="priority">Prioridade</Label>
-                <Select value={formData.priority} onValueChange={value => setFormData({ ...formData, priority: value as Task["priority"] })}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="baixa">Baixa</SelectItem>
-                    <SelectItem value="media">Média</SelectItem>
-                    <SelectItem value="alta">Alta</SelectItem>
-                  </SelectContent>
-                </Select>
+                <select id="priority" className="field" value={formData.priority}
+                  onChange={event => setFormData({ ...formData, priority: event.target.value as Task["priority"] })}>
+                  <option value="baixa">Baixa</option>
+                  <option value="media">Média</option>
+                  <option value="alta">Alta</option>
+                </select>
               </div>
 
               <div className="space-y-2">

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,6 +15,7 @@ export function DailyTasks({ today }: { today: string }) {
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const [confirmation, setConfirmation] = useState("");
+  const filters = [{ id: "", name: "Todos" }, ...members];
   const peopleById = new Map(members.map(member => [member.id, member.name]));
   const assignedTo = (task: TaskRecord) => task.assigned_ids?.length ? task.assigned_ids : [task.member_id];
   const pending = chores.filter(task => task.due_on && task.due_on <= today && !task.completed_at &&
@@ -49,13 +50,19 @@ export function DailyTasks({ today }: { today: string }) {
       </CardTitle>
     </CardHeader>
     <CardContent className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="daily-person" className="font-medium">Filtrar por pessoa</label>
-        <select id="daily-person" className="field max-w-xs" value={person} onChange={event => setPerson(event.target.value)}>
-          <option value="">Todos</option>
-          {members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
-        </select>
-      </div>
+      <fieldset className="min-w-0">
+        <legend className="mb-2 font-medium">Filtrar por pessoa</legend>
+        <div className="flex flex-wrap">
+          {filters.map(filter => <label key={filter.id} className="person-filter">
+            <input className="sr-only" type="radio" name="daily-person" value={filter.id}
+              checked={person === filter.id} onChange={() => setPerson(filter.id)} />
+            <span className="person-filter-option">
+              {person === filter.id && <Check className="person-filter-check" aria-hidden="true" />}
+              <span>{filter.name}</span>
+            </span>
+          </label>)}
+        </div>
+      </fieldset>
       <div role="status" aria-live="polite">
         {confirmation && <p className="text-success">{confirmation}</p>}
       </div>
