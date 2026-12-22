@@ -11,7 +11,9 @@ import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AddTaskDialog } from "@/components/AddTaskDialog";
+import { EditTaskDialog, TaskDialog } from "@/components/TaskDialog";
+import { taskAssignees, taskFields } from "@/lib/original-data";
+import type { TaskDraft, TaskRecord } from "@/lib/original-data";
 import { 
   ArrowLeft,
   Plus,
@@ -53,21 +55,25 @@ export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
   const [activeTab, setActiveTab] = useState("todas");
   const [schedule, setSchedule] = useState<{ id: string; date: string } | null>(null);
   const [savingSchedule, setSavingSchedule] = useState(false);
+  const [editingTask, setEditingTask] = useState<TaskRecord | null>(null);
 
   const { data, actor, write } = useOriginalData();
   const categoryName = data.categories.find(category => category.id === categoryId)?.name ?? "Tarefas";
   const tasks: Task[] = data.chores.filter(task => task.category_id === categoryId).map(task => ({
     id: task.id, name: task.title, description: task.description, category: categoryName,
-    assignedTo: (task.assigned_ids ?? [task.member_id]).map(id => data.members.find(member => member.id === id)?.name).filter(Boolean),
+    assignedTo: taskAssignees(task).map(id => data.members.find(member => member.id === id)?.name).filter(Boolean),
     priority: task.priority, dueDate: task.due_on, points: task.points, completed: Boolean(task.completed_at),
     needsAttention: task.needs_attention, comments: task.comments, recurrence: task.recurrence,
   }));
-  function addTask(task: Pick<Task, "name" | "description" | "assignedTo" | "priority" | "dueDate" | "points" | "recurrence">) {
+  function addTask(task: TaskDraft) {
     return write(() => supabase.from("chores").insert({
-      title: task.name.trim(), description: task.description, category_id: categoryId,
-      member_id: task.assignedTo[0], assigned_ids: task.assignedTo, priority: task.priority,
-      due_on: task.dueDate || null, points: task.points, recurrence: task.recurrence,
+      ...taskFields(task), category_id: categoryId,
     }));
+  }
+
+  function editTask(id: string) {
+    const task = data.chores.find(chore => chore.id === id && !chore.completed_at);
+    if (task) setEditingTask(task);
   }
   function assignRandomTask() {
     const available = tasks.filter(task => !task.completed);
@@ -181,13 +187,18 @@ export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
               </div>
             )}
           </div>
-          <Button 
-            variant={task.completed ? "outline" : "default"} 
-            size="sm"
-            disabled={task.completed && task.recurrence !== "none"} onClick={() => toggleTaskComplete(task.id)}
-          >
-            {task.completed ? "Concluída" : "Marcar como Feita"}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {!task.completed && <Button variant="outline" aria-label={`Editar ${task.name}`} onClick={() => editTask(task.id)}>
+              Editar
+            </Button>}
+            <Button
+              variant={task.completed ? "outline" : "default"}
+              size="sm"
+              disabled={task.completed && task.recurrence !== "none"} onClick={() => toggleTaskComplete(task.id)}
+            >
+              {task.completed ? "Concluída" : "Marcar como Feita"}
+            </Button>
+          </div>
         </div>
       </CardContent>
     </Card>
@@ -229,7 +240,7 @@ export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
 
       {/* Action Buttons */}
       <div className="flex gap-2 flex-wrap">
-        <AddTaskDialog category={categoryName} onAddTask={addTask} />
+        <TaskDialog category={categoryName} onSave={addTask} />
         <Button 
           variant="outline"
           onClick={assignRandomTask}
@@ -246,6 +257,8 @@ export function CategoryView({ categoryId, onBack }: CategoryViewProps) {
           Agendar
         </Button>
       </div>
+
+      {editingTask && <EditTaskDialog task={editingTask} onClose={() => setEditingTask(null)} />}
 
       {schedule && <Dialog open onOpenChange={open => { if (!open && !savingSchedule) setSchedule(null); }}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto">

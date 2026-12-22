@@ -6,6 +6,40 @@ export type TaskRecord = Chore & {
   description: string; priority: "baixa" | "media" | "alta"; points: number;
   assigned_ids: string[] | null; needs_attention: boolean; comments: number;
 };
+export type TaskDraft = {
+  name: string; description: string; assignedTo: string[]; priority: TaskRecord["priority"];
+  dueDate: string; recurrence: TaskRecord["recurrence"]; points: number;
+};
+
+export function taskAssignees(task: TaskRecord) {
+  return task.assigned_ids?.length ? task.assigned_ids : [task.member_id];
+}
+
+export function taskFields(draft: TaskDraft) {
+  return {
+    title: draft.name.trim(), description: draft.description,
+    member_id: draft.assignedTo[0], assigned_ids: draft.assignedTo,
+    priority: draft.priority, due_on: draft.dueDate || null, recurrence: draft.recurrence, points: draft.points,
+  };
+}
+
+export function changedTaskFields(task: TaskRecord, draft: TaskDraft) {
+  const fields = taskFields(draft);
+  const assignees = taskAssignees(task);
+  const assignmentsChanged = assignees.length !== fields.assigned_ids.length ||
+    assignees.some((id, index) => id !== fields.assigned_ids[index]);
+
+  return {
+    ...(fields.title !== task.title && { title: fields.title }),
+    ...(fields.description !== task.description && { description: fields.description }),
+    ...(assignmentsChanged && { member_id: fields.member_id, assigned_ids: fields.assigned_ids }),
+    ...(fields.priority !== task.priority && { priority: fields.priority }),
+    ...(fields.due_on !== task.due_on && { due_on: fields.due_on }),
+    ...(fields.recurrence !== task.recurrence && { recurrence: fields.recurrence }),
+    ...(fields.points !== task.points && { points: fields.points }),
+  };
+}
+
 export type GroceryRecord = {
   id: string; name: string; category: "comida" | "higiene" | "limpeza" | "outros";
   quantity: string; priority: "baixa" | "alta"; bought: boolean; added_by: string;

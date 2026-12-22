@@ -3,23 +3,25 @@ import { CalendarDays, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EditTaskDialog } from "@/components/TaskDialog";
 import { useOriginalData } from "@/hooks/use-original-data";
 import { finishChore, formatDueDate } from "@/lib/household";
+import { taskAssignees } from "@/lib/original-data";
 import type { TaskRecord } from "@/lib/original-data";
 
 export function DailyTasks({ today }: { today: string }) {
   const { data: { chores, members }, write } = useOriginalData();
   const [person, setPerson] = useState("");
   const [task, setTask] = useState<TaskRecord | null>(null);
+  const [editingTask, setEditingTask] = useState<TaskRecord | null>(null);
   const [completedBy, setCompletedBy] = useState("");
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const [confirmation, setConfirmation] = useState("");
   const filters = [{ id: "", name: "Todos" }, ...members];
   const peopleById = new Map(members.map(member => [member.id, member.name]));
-  const assignedTo = (task: TaskRecord) => task.assigned_ids?.length ? task.assigned_ids : [task.member_id];
   const pending = chores.filter(task => task.due_on && task.due_on <= today && !task.completed_at &&
-    (!person || assignedTo(task).includes(person)));
+    (!person || taskAssignees(task).includes(person)));
   const groups = [
     { title: "Hoje", tasks: pending.filter(task => task.due_on === today), empty: "Sem tarefas para hoje." },
     { title: "Em atraso", tasks: pending.filter(task => task.due_on < today), empty: "Sem tarefas em atraso." },
@@ -73,18 +75,22 @@ export function DailyTasks({ today }: { today: string }) {
             {group.tasks.map(task => <li key={task.id} className="task-row">
               <div>
                 <p className="font-semibold">{task.title}</p>
-                <p className="text-muted-foreground">{assignedTo(task).map(id => peopleById.get(id)).filter(Boolean).join(", ")}</p>
+                <p className="text-muted-foreground">{taskAssignees(task).map(id => peopleById.get(id)).filter(Boolean).join(", ")}</p>
                 {task.due_on < today && <p className="text-destructive">Em atraso · {formatDueDate(task.due_on)}</p>}
               </div>
-              <Button className="min-h-12" aria-label={`Concluir ${task.title}`} onClick={() => {
-                setCompletedBy("");
-                setFailed(false);
-                setTask(task);
-              }}>Concluir</Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" aria-label={`Editar ${task.title}`} onClick={() => setEditingTask(task)}>Editar</Button>
+                <Button className="min-h-12" aria-label={`Concluir ${task.title}`} onClick={() => {
+                  setCompletedBy("");
+                  setFailed(false);
+                  setTask(task);
+                }}>Concluir</Button>
+              </div>
             </li>)}
           </ul> : <p className="text-muted-foreground">{group.empty}</p>}
         </section>)}
       </div>
+      {editingTask && <EditTaskDialog task={editingTask} onClose={() => setEditingTask(null)} />}
       <Dialog open={task !== null} onOpenChange={open => { if (!open && !saving) setTask(null); }}>
         <DialogContent>
           <DialogHeader>

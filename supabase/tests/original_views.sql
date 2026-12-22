@@ -37,16 +37,31 @@ begin
   if not exists (select 1 from public.completion_history() where chore_id=task and completed_by=b and reopened) then
     raise exception 'Reopened completion missing from history';
   end if;
-  update public.chores set due_on = current_date + 1 where id=task and completed_at is null;
-  if not exists (select 1 from public.chores where id=task and due_on=current_date + 1) then
-    raise exception 'Task schedule did not persist';
+  update public.chores
+  set title='Organizar livros', description='Arrumar na estante', priority='baixa', points=0,
+      member_id=b, assigned_ids=array[b,a], due_on=current_date + 1, recurrence='weekly'
+  where id=task and completed_at is null;
+  if not exists (
+    select 1 from public.chores where id=task and title='Organizar livros' and description='Arrumar na estante'
+      and priority='baixa' and points=0 and member_id=b and assigned_ids=array[b,a]
+      and due_on=current_date + 1 and recurrence='weekly' and project_id=project and completed_at is null
+  ) then
+    raise exception 'Editing a pending task did not persist the requested fields';
   end if;
   snapshot := public.home_dashboard();
   if jsonb_array_length(snapshot->'members') <> 2
-    or not (snapshot->'chores' @> jsonb_build_array(jsonb_build_object('id', task, 'assigned_ids', array[a,b])))
+    or not (snapshot->'chores' @> jsonb_build_array(jsonb_build_object('id', task, 'assigned_ids', array[b,a])))
     or snapshot ? 'projects' or snapshot ? 'cars' or snapshot ? 'groceries' then
     raise exception 'Unexpected data on the dashboard';
   end if;
+  update public.chores set completed_by=a where id=task;
+  update public.chores set description='Changed after completion', points=100 where id=task;
+  if found then raise exception 'A completed task could still be edited'; end if;
+  if not exists (
+    select 1 from public.chores where id<>task and title='Organizar livros' and completed_at is null
+      and description='Arrumar na estante' and points=0 and assigned_ids=array[b,a]
+      and due_on=current_date + 8 and recurrence='weekly'
+  ) then raise exception 'The next occurrence did not inherit the edited fields'; end if;
   insert into public.grocery_items (name, category, quantity, priority, added_by)
   values ('Maçãs','comida','1 kg','alta',a) returning id into item;
   update public.grocery_items set bought=true where id=item;
@@ -106,6 +121,8 @@ begin
   if public.grocery_counts() <> '{"total":0,"bought":0}'::jsonb then
     raise exception 'An unrelated account could see grocery counts';
   end if;
+  update public.chores set description='Changed by another account', priority='alta', points=1;
+  if found then raise exception 'An unrelated account could edit tasks'; end if;
   if exists (select 1 from public.grocery_items) or exists (select 1 from public.cars)
     or exists (select 1 from public.completion_history()) or exists (select 1 from public.family_feedback) then
     raise exception 'An unrelated account could see private records';
